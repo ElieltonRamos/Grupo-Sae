@@ -90,13 +90,13 @@ A situação calculada vem pronta do `server/`; o front não recalcula regras de
 ## Convenções (mesmas do front do Blue ERP)
 
 - Estrutura: `features/{feature}/{components,pages,services,types}`. Standalone components.
-- Services `providedIn: 'root'`, `inject(HttpClient)`, retornam `Observable`. Um `authInterceptor` injeta a credencial do admin.
+- Services `providedIn: 'root'`, `inject(HttpClient)`, retornam `Observable`. Um `authInterceptor` injeta a credencial do admin e envia `Authorization: Bearer <token>`.
 - Estado: sem store global; services + `signal()` local.
 - Rotas com `authGuard` no `/admin/**`.
 - **Ao criar componentes, consultar `styles.css` e usar os tokens globais.** Não hardcodar cor, exceto cor de marca de terceiros.
 - Mensagens ao usuário em pt-BR. Erros da API exibidos via serviço de notificação.
 - Formulários reativos (`ReactiveFormsModule`), com mensagens de validação em pt-BR.
-- Admin autenticado conforme definido no `server/README.md` (cookie `httpOnly` previsto; nesse caso as chamadas usam `withCredentials`). Confirmar antes de implementar.
+- Admin autenticado com JWT via `Authorization: Bearer` (ver `server/README.md`). Onde o front guarda o token está em aberto; confirmar antes de implementar.
 - Não colocar segredo, chave de licença completa nem token em `localStorage`, logs de console ou URL.
 
 ## Decisões em aberto

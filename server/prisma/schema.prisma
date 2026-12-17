@@ -13,6 +13,10 @@ enum Plan {
   pro
 }
 
+enum Role {
+  admin
+}
+
 model Customer {
   id             Int      @id @default(autoincrement())
   name           String
@@ -35,8 +39,9 @@ model Customer {
 
 model AdminUser {
   id           Int      @id @default(autoincrement())
-  username     String   @unique
+  email        String   @unique
   passwordHash String   @map("password_hash")
+  role         Role     @default(admin)
   active       Boolean  @default(true)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")

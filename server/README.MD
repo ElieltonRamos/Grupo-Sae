@@ -21,7 +21,7 @@ Scripts seguem o padrão do Blue ERP (`start:dev`, `prisma:generate`, `prisma:mi
 
 **Fonte de verdade: `.env-example`.** Previstas:
 
-`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET` (admin), chave privada de assinatura das licenças (PEM ou caminho de arquivo) e seu `kid`.
+`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET` (admin), `CORS_ORIGIN` (origem do front), chave privada de assinatura das licenças (PEM ou caminho de arquivo) e seu `kid`.
 
 Validar na inicialização: a aplicação não sobe com variável obrigatória ausente.
 
@@ -39,7 +39,7 @@ server/
     │   ├── decorators/    # @Public, @CurrentUser, @Roles
     │   ├── guards/        # JwtAuthGuard, RolesGuard
     │   └── utils/         # validation.ts (ValidationMessages, @Transform, validadores), date-utils.ts
-    └── features/
+    └── modules/
         ├── auth/          # login do admin
         ├── customers/     # CRUD de clientes/licenças (admin)
         ├── licensing/     # rotas dos apps instalados (contrato fixo)
@@ -57,7 +57,7 @@ Dentro de cada módulo: `module`, `controller`, `service`, `dto/` (e `entities/`
 - Transações com `$transaction`; serviços auxiliares recebem o `tx`.
 - Prisma: `provider = "prisma-client"`, `output = "../generated/prisma"`, `moduleFormat = "cjs"`, banco `mysql` (mesmo padrão do Blue ERP). Colunas em `snake_case` via `@map`, tabelas via `@@map`.
 - `ValidationPipe` global: `whitelist`, `forbidNonWhitelisted`, `transform`. Campo extra no body = 400.
-- Auth: `@UseGuards(JwtAuthGuard, RolesGuard)`, `@Roles(...)`, `@Public()` para rotas abertas, `@CurrentUser()`.
+- Auth: `JwtAuthGuard` e `RolesGuard` globais (`APP_GUARD` no `app.module.ts`, nesta ordem). Toda rota exige token, exceto as marcadas com `@Public()`. Restrição por perfil com `@Roles(...)`; usuário autenticado via `@CurrentUser()`.
 - Imports que começam em `src/` ou `generated/` **não levam `.js`** no final. Imports relativos levam `.js`. Com `.js` onde não deve, o build passa mas a aplicação quebra ao subir (`MODULE_NOT_FOUND`) quando o import é de valor.
 - Decimal do Prisma é serializado como número nas respostas.
 - Mensagens de erro, validação e logs em português do Brasil.
@@ -135,7 +135,7 @@ Derivado do painel atual ("Gestão de Licenças") e do `usage-report`. **A fonte
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `Customer`    | `id`, `name`, `cnpj` (único), `plan` (`basic` \| `pro`), `licenseKey`, `validUntil`, `active`, `isTest`, `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
 | `UsageReport` | `id`, `customerId`, `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt`                                                                            |
-| `AdminUser`   | `id`, `username`, `passwordHash`, `active`, timestamps                                                                                                            |
+| `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
 
 Observações:
 
@@ -147,7 +147,7 @@ Observações:
 
 Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do licenciamento.
 
-- `auth`: login do admin.
+- `auth`: `POST /api/auth/login` (`@Public`) com `email` e `password`; retorna `accessToken`.
 - `customers`: listar com busca, filtros (status, plano, "vence em N dias", teste) e ordenação; criar; editar; **renovar** (+30 dias, +1 ano); **inativar/reativar** (sem exclusão definitiva por padrão); marcar como teste.
 - Resumo para os cards: total, ativos, vencendo em até 7 dias, vencidos, inativos.
 - Utilização por cliente: último uso, versão, tipo de negócio e contagens do último `usage-report`.
@@ -159,7 +159,7 @@ Calculada no servidor a partir de `active`, `validUntil` e `maxOfflineDays`:
 
 ## Segurança do admin
 
-Diretrizes previstas (confirmar antes de implementar 2FA): hash de senha com argon2 ou bcrypt, JWT de vida curta em cookie `httpOnly`, rate limit no login (`@nestjs/throttler`), 2FA (TOTP) opcional.
+Senha com bcrypt (`bcryptjs`). JWT enviado em `Authorization: Bearer`, com expiração de 1 dia. Payload: `sub`, `email`, `role`. Login limitado a 5 tentativas por minuto (`@nestjs/throttler`, apenas nessa rota). Mensagem única para usuário inexistente, inativo ou senha inválida. 2FA (TOTP) em aberto.
 
 ## Backup centralizado (fase 2)
 
