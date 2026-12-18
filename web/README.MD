@@ -4,14 +4,14 @@ Front do Grupo Sae em um único projeto Angular: página pública institucional 
 
 ## Stack
 
-Angular (standalone components, signals) com SSR/prerender configurado em modo estático. Mesmas convenções do front do Blue ERP.
+Angular 22 (standalone components, signals) com prerender estático nas rotas públicas e Tailwind 4. Requer Node `^22.22.3`, `^24.15.0` ou `>=26`.
 
 ## Setup
 
 ```bash
 cd web && npm install
-ng serve                   # desenvolvimento
-ng build                   # gera o build com as rotas públicas prerenderizadas
+npm start                   # desenvolvimento
+npm run build               # gera o build com as rotas públicas prerenderizadas
 ```
 
 - URL da API: `environment.ts` (`apiUrl`), relativa (`/api`) quando servido junto do `server/`, absoluta em desenvolvimento (a porta do `server/` vem do `.env` dele).
@@ -23,12 +23,16 @@ ng build                   # gera o build com as rotas públicas prerenderizadas
 web/
 ├── public/                  # robots.txt, sitemap.xml, imagens, favicon
 └── src/
+    ├── environments/        # environment.ts (apiUrl: '/api'), environment.development.ts (http://localhost:3000/api)
     ├── styles.css           # tokens globais (cores, tipografia, espaçamento)
     └── app/
         ├── app.routes.ts
         ├── app.routes.server.ts   # modo de renderização por rota
         ├── core/                  # interceptors, guards, services globais
         ├── shared/                # componentes e utilitários comuns
+        │   ├── brand.ts           # BRAND_NAME
+        │   ├── products.ts        # slugs dos produtos, usados também no prerender
+        │   └── page-meta.ts       # title, description e noindex
         ├── site/                  # área pública (lazy)
         │   ├── layout/            # header, footer
         │   └── pages/             # home, consultoria, tecnologia, produto, contato
@@ -93,7 +97,7 @@ A situação calculada vem pronta do `server/`; o front não recalcula regras de
 - Services `providedIn: 'root'`, `inject(HttpClient)`, retornam `Observable`. Um `authInterceptor` injeta a credencial do admin e envia `Authorization: Bearer <token>`.
 - Estado: sem store global; services + `signal()` local.
 - Rotas com `authGuard` no `/admin/**`.
-- **Ao criar componentes, consultar `styles.css` e usar os tokens globais.** Não hardcodar cor, exceto cor de marca de terceiros.
+- **Ao criar componentes, consultar `styles.css` e usar os tokens globais.** Não hardcodar cor, exceto cor de marca de terceiros. Tailwind 4, com os tokens (cores) em `styles.css` via `@theme`, e usar essas classes em vez de hardcodar cor.
 - Mensagens ao usuário em pt-BR. Erros da API exibidos via serviço de notificação.
 - Formulários reativos (`ReactiveFormsModule`), com mensagens de validação em pt-BR.
 - Admin autenticado com JWT via `Authorization: Bearer` (ver `server/README.md`). Onde o front guarda o token está em aberto; confirmar antes de implementar.
@@ -103,8 +107,10 @@ A situação calculada vem pronta do `server/`; o front não recalcula regras de
 
 Perguntar antes de assumir:
 
-- Biblioteca de estilo (Tailwind ou CSS próprio) e identidade visual (logo, paleta, tipografia, tema claro/escuro).
+- Logo, paleta definitiva, tipografia e tema claro/escuro. A paleta atual é neutra e provisória.
 - Se o front será servido pelo `server/` (`ServeStaticModule`) ou por host estático separado (muda `apiUrl` e o roteamento do fallback do admin).
 - Host do admin (`/admin` no mesmo domínio ou subdomínio).
 - Canal e dados de contato da página `/contato`.
 - Conteúdo de cada setor e de cada produto.
+- `sitemap.xml` depende do domínio da página pública (ainda não definido). `robots.txt` já existe com `Disallow: /admin`.
+- O `/admin` ainda não tem `authGuard` nem o `authInterceptor`; entram junto com o login.

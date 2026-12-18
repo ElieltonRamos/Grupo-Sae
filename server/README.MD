@@ -4,7 +4,7 @@ API do Grupo Sae: licenciamento dos sistemas Blue, resumo de utilização, API d
 
 ## Stack
 
-NestJS, Prisma, MySQL. Mesmas convenções do backend do Blue ERP.
+NestJS 11, Prisma 7 (adapter `@prisma/adapter-mariadb`), MySQL, TypeScript 5, CommonJS. Mesmas convenções do backend do Blue ERP.
 
 ## Setup
 
@@ -25,6 +25,30 @@ Scripts seguem o padrão do Blue ERP (`start:dev`, `prisma:generate`, `prisma:mi
 
 Validar na inicialização: a aplicação não sobe com variável obrigatória ausente.
 
+## Gerenciador de banco
+
+CLI em `src/common/scripts/database-manager.ts`, que roda no PC do cliente sem Prisma CLI nem `tsx`. Executar a partir de `server/`:
+
+```bash
+npm run build && npm run db
+```
+
+- Menu: rodar migrations (cria o banco), criar/atualizar admin, resetar, status, backup, restaurar.
+- **Não lê o `.env`:** a conexão é fixa em `db-config.ts` e deve coincidir com o `DATABASE_URL` da API.
+- Migrations esperadas em `./migrations` (cópia de `prisma/migrations`), na pasta de execução. Restore espera `./backup.sql` na pasta de execução. Quando o caminho não existe, o erro informa o caminho esperado.
+- Registra em `_prisma_migrations` com checksum SHA-256, compatível com o Prisma. Migration com falha anterior bloqueia as seguintes.
+- O seed cria/atualiza o usuário `root` e o admin informado no prompt.
+- `backups/` e `backup.sql` ficam no `.gitignore`.
+
+## Backup local
+
+Backup do banco às 00h (`America/Sao_Paulo`, `@nestjs/schedule`) e na inicialização, se ainda não houver backup do dia. Mantém os 7 mais recentes em `backups/` (relativo à pasta de execução); a rotação só ocorre depois de um dump concluído. Falha de backup só gera log `error`. Pensado para uma única instância (sem PM2/cluster). A função é a mesma do gerenciador.
+
+## Página de status e log de inicialização
+
+- `GET /api` (`@Public`) retorna HTML com status da API e do banco, versão e uptime. Não expõe caminhos, erros, licenças nem dados da máquina.
+- Na inicialização o servidor loga a versão e variáveis de ambiente selecionadas; senhas e segredos aparecem como `***` e o `DATABASE_URL` tem só a senha mascarada.
+
 ## Estrutura
 
 ```
@@ -34,10 +58,13 @@ server/
 └── src/
     ├── main.ts
     ├── app.module.ts
+    ├── app.controller.ts
+    ├── app.service.ts
     ├── common/
-    │   ├── database/      # PrismaService
+    │   ├── database/      # PrismaService, backup-scheduler.service.ts
     │   ├── decorators/    # @Public, @CurrentUser, @Roles
     │   ├── guards/        # JwtAuthGuard, RolesGuard
+    │   ├── scripts/       # gerenciador de banco (CLI): migrations, admin, backup, restore
     │   └── utils/         # validation.ts (ValidationMessages, @Transform, validadores), date-utils.ts
     └── modules/
         ├── auth/          # login do admin
@@ -133,14 +160,14 @@ Derivado do painel atual ("Gestão de Licenças") e do `usage-report`. **A fonte
 
 | Entidade      | Campos principais                                                                                                                                                 |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Customer`    | `id`, `name`, `cnpj` (único), `plan` (`basic` \| `pro`), `licenseKey`, `validUntil`, `active`, `isTest`, `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
+| `Customer`    | `id`, `name`, `cnpj` (único), `plan` (`basic` \| `pro`), `licenseKey`, `validUntil`, `maxOfflineDays`, `active`, `isTest`, `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
 | `UsageReport` | `id`, `customerId`, `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt`                                                                            |
 | `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
 
 Observações:
 
 - O painel tem "Copiar chave": a `licenseKey` precisa ser recuperável (não apenas hash).
-- Em aberto: guardar só o último `usage-report` por cliente ou histórico; `maxOfflineDays` por cliente ou por plano.
+- Em aberto: guardar só o último `usage-report` por cliente ou histórico. `UsageReport` ainda não está no schema.
 - CNPJ guardado só com dígitos e formatado na resposta.
 
 ## API do admin (`/api/admin/*`)

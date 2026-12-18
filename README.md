@@ -80,7 +80,15 @@ npm run start:dev          # API em /api
 cd web && ng serve
 ```
 
+# Versionamento automático (uma vez por clone)
+chmod +x .git-hooks/post-commit
+git config core.hooksPath .git-hooks
+
 Detalhes (variáveis de ambiente, scripts, build) nos READMEs de cada app.
+
+## Versionamento
+
+Hook `post-commit` (`.git-hooks/post-commit`): quando um commit altera arquivos de `server/` ou `web/`, incrementa o patch do `package.json` do app (9 vira o próximo minor, e o minor segue a mesma regra para o major) e incorpora a mudança ao commit com `--amend`. Commits que mexem só na raiz não alteram versão. O `package-lock.json` não é atualizado pelo hook.
 
 ## Restrições que valem para o projeto todo
 
