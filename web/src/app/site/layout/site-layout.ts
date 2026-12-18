@@ -1,7 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { BRAND_NAME } from '../../shared/brand';
-
+// kk eae men
 @Component({
   selector: 'app-site-layout',
   imports: [RouterLink, RouterOutlet],
