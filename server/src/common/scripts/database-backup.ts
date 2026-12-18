@@ -68,7 +68,12 @@ async function* readSqlStatements(file: string): AsyncGenerator<string> {
 
 export async function runRestore(config: DbConfig): Promise<void> {
   const file = path.resolve('backup.sql');
-  if (!fs.existsSync(file)) throw new Error(`Arquivo não encontrado: ${file}`);
+
+  if (!fs.existsSync(file)) {
+    throw new Error(`backup.sql não encontrado. Caminho esperado: ${file}`);
+  }
+
+  console.log(`📁 backup.sql encontrado em: ${file}`);
 
   await ensureDatabase(config);
   await dropAllTables(config);

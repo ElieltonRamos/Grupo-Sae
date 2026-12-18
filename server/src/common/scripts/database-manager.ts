@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 
-import 'dotenv/config';
 import { runBackup, runRestore } from './database-backup';
-import { dropAllTables, runMigrations, showStatus } from './database-migrate';
+import { dropAllTables, runMigrations, showStatus, findMigrationsDir } from './database-migrate';
 import { runSeeds } from './database-seed';
 import { getDbConfig } from './db-config';
 import { ask } from './prompt';
@@ -36,6 +35,7 @@ async function main(): Promise<void> {
           break;
         case '3':
           if (await confirm('Isso DELETA todos os dados. Confirma?')) {
+            findMigrationsDir();
             await dropAllTables(config);
             await runMigrations(config);
             await runSeeds(config);

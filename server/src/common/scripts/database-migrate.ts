@@ -9,11 +9,14 @@ interface MigrationRow {
   finished_at: Date | null;
 }
 
-const MIGRATIONS_PATHS = ['prisma/migrations', 'migrations'];
+export function findMigrationsDir(): string {
+  const dir = path.resolve('migrations');
 
-function findMigrationsDir(): string {
-  const dir = MIGRATIONS_PATHS.map((p) => path.resolve(p)).find((p) => fs.existsSync(p));
-  if (!dir) throw new Error('Pasta de migrations não encontrada');
+  if (!fs.existsSync(dir)) {
+    throw new Error(`Pasta de migrations não encontrada. Caminho esperado: ${dir}`);
+  }
+
+  console.log(`📁 Migrations encontradas em: ${dir}`);
   return dir;
 }
 
