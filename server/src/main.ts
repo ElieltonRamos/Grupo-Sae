@@ -3,10 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module.js';
+import { logStartup } from './common/utils/startup-log.js';
+import { version } from '../package.json';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
+
+  logStartup(version);
 
   app.setGlobalPrefix('api');
   app.useGlobalPipes(
@@ -19,13 +23,8 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   if (config.getOrThrow<string>('ENVIRONMENT') !== 'production') {
-    const document = new DocumentBuilder()
-      .setTitle('Grupo Sae API')
-      .addBearerAuth()
-      .build();
-    SwaggerModule.setup('docs', app, () =>
-      SwaggerModule.createDocument(app, document),
-    );
+    const document = new DocumentBuilder().setTitle('Grupo Sae API').addBearerAuth().build();
+    SwaggerModule.setup('docs', app, () => SwaggerModule.createDocument(app, document));
   }
 
   const port = config.getOrThrow<number>('PORT');

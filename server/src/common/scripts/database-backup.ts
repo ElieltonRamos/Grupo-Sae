@@ -1,14 +1,34 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as mariadb from 'mariadb';
-import { dumpDatabase } from './database-dump';
-import { dropAllTables, ensureDatabase } from './database-migrate';
-import type { DbConfig } from './db-config';
+import { dumpDatabase } from './database-dump.js';
+import { dropAllTables, ensureDatabase } from './database-migrate.js';
+import type { DbConfig } from './db-config.js';
 
-const MAX_BACKUPS = 5;
+export const BACKUPS_TO_KEEP = 7;
 
-export async function runBackup(config: DbConfig): Promise<void> {
-  const dir = path.resolve('backups');
+export function getBackupDir(): string {
+  return path.resolve('backups');
+}
+
+export function hasBackupToday(): boolean {
+  const dir = getBackupDir();
+  if (!fs.existsSync(dir)) return false;
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.startsWith('backup-') && name.endsWith('.sql'))
+    .some((name) => {
+      const stats = fs.statSync(path.join(dir, name));
+      return stats.size > 0 && stats.mtime >= startOfDay;
+    });
+}
+
+export async function runBackup(config: DbConfig): Promise<string> {
+  const dir = getBackupDir();
   fs.mkdirSync(dir, { recursive: true });
 
   const timestamp = new Date().toISOString().replace(/:/g, '-').slice(0, 19);
@@ -20,10 +40,10 @@ export async function runBackup(config: DbConfig): Promise<void> {
   fs.readdirSync(dir)
     .filter((name) => name.startsWith('backup-') && name.endsWith('.sql'))
     .sort()
-    .slice(0, -MAX_BACKUPS)
+    .slice(0, -BACKUPS_TO_KEEP)
     .forEach((name) => fs.unlinkSync(path.join(dir, name)));
 
-  console.log(`✅ Backup: ${file}`);
+  return file;
 }
 
 async function* readSqlStatements(file: string): AsyncGenerator<string> {
@@ -68,12 +88,7 @@ async function* readSqlStatements(file: string): AsyncGenerator<string> {
 
 export async function runRestore(config: DbConfig): Promise<void> {
   const file = path.resolve('backup.sql');
-
-  if (!fs.existsSync(file)) {
-    throw new Error(`backup.sql não encontrado. Caminho esperado: ${file}`);
-  }
-
-  console.log(`📁 backup.sql encontrado em: ${file}`);
+  if (!fs.existsSync(file)) throw new Error(`Arquivo não encontrado: ${file}`);
 
   await ensureDatabase(config);
   await dropAllTables(config);
