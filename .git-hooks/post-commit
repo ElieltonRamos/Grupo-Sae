@@ -1,0 +1,59 @@
+#!/usr/bin/env sh
+
+# post-commit hook para versionamento automático (monorepo Grupo-Sae)
+# Copie para: .git-hooks/post-commit
+# Execute: chmod +x .git-hooks/post-commit
+# Configure: git config core.hooksPath .git-hooks
+
+# Evita loop infinito (o amend dispara este hook novamente)
+if [ "$HUSKY_SKIP_HOOKS" = "1" ]; then
+  exit 0
+fi
+
+# Função para incrementar versão
+increment_version() {
+  PACKAGE_JSON="$1"
+
+  CURRENT_VERSION=$(grep '"version"' "$PACKAGE_JSON" | head -1 | sed 's/.*"version": "\(.*\)".*/\1/')
+
+  MAJOR=$(echo "$CURRENT_VERSION" | cut -d'.' -f1)
+  MINOR=$(echo "$CURRENT_VERSION" | cut -d'.' -f2)
+  PATCH=$(echo "$CURRENT_VERSION" | cut -d'.' -f3)
+
+  PATCH=$((PATCH + 1))
+
+  if [ "$PATCH" -eq 10 ]; then
+    MINOR=$((MINOR + 1))
+    PATCH=0
+  fi
+
+  if [ "$MINOR" -eq 10 ]; then
+    MAJOR=$((MAJOR + 1))
+    MINOR=0
+  fi
+
+  NEW_VERSION="$MAJOR.$MINOR.$PATCH"
+
+  # Troca só a primeira ocorrência
+  sed -i "0,/\"version\": \"$CURRENT_VERSION\"/s//\"version\": \"$NEW_VERSION\"/" "$PACKAGE_JSON"
+
+  echo "Versão atualizada ($PACKAGE_JSON): $CURRENT_VERSION → $NEW_VERSION"
+}
+
+# Arquivos do último commit (funciona também no primeiro commit do repositório)
+MODIFIED_DIRS=$(git diff-tree --no-commit-id --name-only -r --root HEAD | cut -d'/' -f1 | sort -u)
+
+# Incrementa a versão de cada app que teve mudanças
+for APP in server web; do
+  if echo "$MODIFIED_DIRS" | grep -qx "$APP"; then
+    increment_version "$APP/package.json"
+    git add "$APP/package.json"
+  fi
+done
+
+# Incorpora as mudanças no commit, se houver alguma
+if git diff --cached --quiet; then
+  exit 0
+else
+  HUSKY_SKIP_HOOKS=1 git commit --amend --no-edit --no-verify
+fi
