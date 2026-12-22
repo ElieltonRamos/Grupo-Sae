@@ -14,6 +14,8 @@ const CUSTOMER_NOT_FOUND = 'Cliente não encontrado';
 const SYSTEM_NOT_FOUND = 'Sistema não encontrado';
 const SYSTEM_INACTIVE = 'Sistema inativo não aceita novas licenças';
 const LICENSE_ALREADY_EXISTS = 'O cliente já possui licença deste sistema';
+const LICENSE_STILL_ACTIVE = 'Inative a licença antes de excluir';
+const LAST_LICENSE = 'O cliente precisa ter ao menos uma licença';
 
 const include = { system: true } satisfies Prisma.LicenseInclude;
 
@@ -167,5 +169,32 @@ export class LicensesService {
     }
 
     return license;
+  }
+
+  async remove(id: number, actor: string): Promise<void> {
+    try {
+      const license = await this.findOrFail(id);
+
+      if (license.active) {
+        this.logger.warn(`Exclusão negada: licença ativa (actor=${actor}, id=${id})`);
+        throw new ConflictException(LICENSE_STILL_ACTIVE);
+      }
+
+      const total = await this.prisma.client.license.count({ where: { customerId: license.customerId } });
+
+      if (total <= 1) {
+        this.logger.warn(`Exclusão negada: única licença do cliente (actor=${actor}, id=${id})`);
+        throw new ConflictException(LAST_LICENSE);
+      }
+
+      await this.prisma.client.$transaction(async (tx) => {
+        await tx.usageReport.deleteMany({ where: { licenseId: id } });
+        await tx.license.delete({ where: { id } });
+      });
+
+      this.logger.log(`Licença excluída (actor=${actor}, id=${id})`);
+    } catch (error) {
+      rethrow(this.logger, error, `Falha ao excluir licença (actor=${actor}, id=${id})`);
+    }
   }
 }

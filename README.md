@@ -46,13 +46,14 @@ Grupo-Sae/
 **Admin** (login, fora do índice dos buscadores): gestão de sistemas, clientes e licenças, com
 
 - busca, filtros e ordenação;
-- cadastro de sistemas (listar, criar, editar, inativar);
+- cadastro de sistemas (listar, criar, editar, inativar, **excluir sem licenças**);
+- conteúdo da página de venda do sistema (tagline, resumo, descrição, funcionalidades, link, imagens, publicação, ordem);
 - cliente: gerenciar as licenças (uma por sistema), com mínimo de uma;
 - lista de clientes: mostrar os sistemas e a situação de cada licença;
 - situação calculada da licença (ativa, vence em breve, vencida em tolerância, bloqueada, inativa);
 - cards de resumo no topo;
 - renovação rápida (+1 mês) — por licença;
-- inativar em vez de excluir — por licença;
+- **excluir permitido**: sistema sem licenças, cliente com todas as licenças inativas, licença inativa que não seja a única do cliente;
 - contato e observações por cliente;
 - resumo de utilização (último uso, versão instalada, tipo de negócio) — por licença.
 
@@ -60,7 +61,7 @@ Grupo-Sae/
 
 **Backup centralizado** (etapa 2): recebimento de backup criptografado dos clientes, armazenado em disco próprio. Somente o `server/` nesta etapa; o módulo de envio ainda não existe no ERP.
 
-**Páginas de venda** (etapa 3, em avaliação): gerar uma página por sistema a partir do cadastro, em `/tecnologia/:produto`, substituindo a lista fixa de `products.ts`.
+**Páginas de venda** (etapa 3): gerar uma página por sistema a partir do cadastro, em `/tecnologia/:code`, substituindo a lista fixa de `products.ts`. Conteúdo cadastrado por sistema (tagline, resumo, descrição, funcionalidades, link, imagens, publicação, ordem). API pública expõe apenas sistemas publicados e ativos.
 
 ### Fora de escopo (decidido)
 
@@ -114,7 +115,6 @@ Não assumir nenhuma destas; perguntar antes.
 - Domínio do servidor de licenças.
 - Quais tabelas entram na métrica de utilização (o seed do ERP deixa `companies`, `users` e `clients` sempre preenchidas).
 - Formato interno do arquivo cifrado.
-- Campos e renderização das páginas de venda (prerender no build ou SSR).
 
 ## Instruções para agentes de IA
 

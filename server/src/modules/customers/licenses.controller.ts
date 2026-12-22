@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -66,5 +67,15 @@ export class LicensesController {
   @ApiResponse({ status: HttpStatus.OK, type: CustomerUsageResponseDto, description: 'Vazio se não houver envio' })
   usage(@Param('id', IdPipe) id: number) {
     return this.licensesService.getUsage(id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Excluir licença inativa' })
+  @ApiResponse({ status: HttpStatus.NO_CONTENT })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Licença não encontrada' })
+  @ApiResponse({ status: HttpStatus.CONFLICT, description: 'Licença ativa ou única do cliente' })
+  remove(@Param('id', IdPipe) id: number, @CurrentUser() user: JwtPayload) {
+    return this.licensesService.remove(id, toActor(user));
   }
 }

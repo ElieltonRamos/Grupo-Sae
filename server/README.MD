@@ -21,9 +21,13 @@ Scripts seguem o padrão do Blue ERP (`start:dev`, `prisma:generate`, `prisma:mi
 
 **Fonte de verdade: `.env-example`.** Previstas:
 
-`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET` (admin), `CORS_ORIGIN` (origem do front), `LICENSE_PRIVATE_KEY` (conteúdo PEM, não caminho de arquivo) e `LICENSE_KEY_ID`.
+`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET` (admin), `CORS_ORIGIN` (origem do front), `LICENSE_PRIVATE_KEY` (conteúdo PEM, não caminho de arquivo), `LICENSE_KEY_ID`, `BACKUP_DIR` (backups dos clientes) e `UPLOAD_DIR` (imagens dos sistemas).
 
 Validar na inicialização: a aplicação não sobe com variável obrigatória ausente.
+
+## Configuração
+
+- `trust proxy "loopback"` em `main.ts`: pressupõe o `cloudflared` na mesma máquina (ou reverse proxy local) para que o limitador por IP use o IP real do cliente.
 
 ## Gerenciador de banco
 
@@ -156,7 +160,8 @@ Derivado do painel atual ("Gestão de Licenças") e do `usage-report`. **A fonte
 | Entidade | Campos principais |
 |---|---|
 | `Customer` | `id`, `name`, `cnpj` (único, 14 dígitos), `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
-| `System` | `id`, `code` (único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50), `name`, `active`, timestamps |
+| `System` | `id`, `code` (único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50), `name`, `tagline`, `summary`, `description`, `features` (JSON), `ctaUrl`, `published`, `sortOrder`, `active`, timestamps |
+| `SystemImage` | `id`, `systemId`, `fileName` (único), `alt`, `sortOrder`, `isCover`, `createdAt` |
 | `License` | `id`, `customerId`, `systemId` (único composto com `customerId`), `licenseKey` (única), `plan` (`basic` \| `pro`), `validUntil`, `graceDays` (padrão 5), `active`, timestamps |
 | `UsageReport` | `id`, `licenseId` (único), `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt` |
 | `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
@@ -176,18 +181,26 @@ Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do lic
 - `auth`: `POST /api/auth/login` (`@Public`) com `email` e `password`; retorna `accessToken`.
 - `systems`:
   - `GET /api/systems`: listar (paginação, busca por code/name, filtro active).
+  - `GET /api/systems/:id`: buscar sistema.
   - `POST /api/systems`: criar (`code`, `name`; `code` único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50).
-  - `PATCH /api/systems/:id`: editar (`name`, `active`). Sem exclusão; apenas inativar.
+  - `PATCH /api/systems/:id`: editar (`name`, `active`, `tagline`, `summary`, `description`, `features`, `ctaUrl`, `published`, `sortOrder`).
+  - `DELETE /api/systems/:id`: excluir (somente sem licenças).
+  - Imagens:
+    - `POST /api/systems/:id/images`: multipart `file` (JPG, PNG, WebP ≤ 2 MB) + `alt`, `sortOrder?`, `isCover?`.
+    - `PATCH /api/systems/:id/images/:imageId`: editar `alt`, `sortOrder`, `isCover`.
+    - `DELETE /api/systems/:id/images/:imageId`: excluir imagem.
 - `customers`:
   - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `systemId`, `status`, `plan`, `expiresInDays`, `sortBy` (`name`, `validUntil` — vencimento mais próximo entre as ativas —, `createdAt`) e `order`. Filtros atendidos pela mesma licença.
   - `GET /api/customers/summary`, `GET /api/customers/:id`, `POST /api/customers`, `PATCH /api/customers/:id`.
   - `POST /api/customers` recebe `licenses[]` (mínimo 1, uma por sistema). `PATCH` altera apenas dados do cliente.
   - `POST /api/customers/:id/licenses`: adicionar licença ao cliente.
+  - `DELETE /api/customers/:id`: excluir (somente com todas as licenças inativas; apaga licenças e utilização).
 - `licenses`:
   - `PATCH /api/licenses/:id`: editar (`plan`, `validUntil`, `graceDays`).
   - `POST /api/licenses/:id/renew`: mesmo dia do mês seguinte, a partir do vencimento atual.
-  - `POST /api/licenses/:id/inactivate` e `/reactivate`. Sem exclusão definitiva.
+  - `POST /api/licenses/:id/inactivate` e `/reactivate`.
   - `GET /api/licenses/:id/usage`: utilização da licença (último envio).
+  - `DELETE /api/licenses/:id`: excluir (somente inativa e não sendo a única do cliente; apaga a utilização).
 - Resumo para os cards: total, ativos (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive` — **contam licenças**.
 - Utilização por licença: último uso, versão, tipo de negócio e tabelas com registros do último `usage-report`.
 - Lista de clientes: mostrar os sistemas e a situação de cada licença.
@@ -205,24 +218,31 @@ Senha com bcrypt (`bcryptjs`). JWT enviado em `Authorization: Bearer`, com expir
 
 Substitui a seção anterior "Backup centralizado (fase 2)". Nesta etapa, somente o `server/`. O módulo de envio ainda não existe no ERP.
 
+- Armazenamento em `BACKUP_DIR` (pasta por licença, sem tabela no banco).
 - `POST /api/backups`, `multipart/form-data`: `cnpj`, `licenseKey` e arquivo. O sistema é obtido pela licença.
 - Upload direto na API NestJS, pelo túnel Cloudflare. Disco de máquina própria.
-- Aceita apenas licença com `active = true`.
+- Aceita licença vencida, mas **ativa** (`active = true`).
 - Somente o SQL do banco (`.sql.gz.enc`), máximo 10 MB. XML é responsabilidade do cliente.
 - Nome: `<nome-do-cliente>_<system>_AAAA-MM-DD.sql.gz.enc`, separado por cliente e sistema.
 - Retém 3 por licença; segundo envio no mesmo dia substitui o anterior.
+- Throttle: 5 requisições por minuto por IP.
+- Códigos de resposta: `201`, `400`, `401`, `403`, `413`, `429`.
 - Criptografia no app: compacta, cifra com AES-256-GCM e cifra a chave AES com RSA pública. A chave privada fica fora do servidor.
 - **Em aberto:** formato interno do arquivo cifrado.
-- Download somente por admin; restauração manual. Sem segunda cópia.
-- Sugestão para o app (ainda não implementada): job diário no backend, com nova tentativa em caso de falha, sem travar o sistema.
+- Download somente por admin: `GET /api/licenses/:id/backups` e `GET /api/licenses/:id/backups/:fileName` (StreamableFile).
+- Excluir cliente ou licença **não apaga** os arquivos de backup.
 - Falha de backup nunca afeta a validação de licença.
 - Os dumps contêm dados sensíveis (hashes de senha, `certificatePassword`, XMLs fiscais, dados de clientes finais): LGPD.
 
-## Páginas de venda (etapa 3, em avaliação)
+## Páginas de venda (etapa 3)
 
-- Ideia: gerar uma página por sistema a partir do cadastro, em `/tecnologia/:produto`, substituindo a lista fixa de `products.ts`.
-- Não inventar texto institucional.
-- **Em aberto:** campos e renderização das páginas de venda (prerender no build ou SSR).
+Implementadas na API pública (`@Public()`):
+
+- `GET /api/public/products`: lista sistemas com `published = true` e `active = true`, ordenados por `sortOrder`, `name`. Retorna: `code`, `name`, `tagline`, `summary`, `description`, `ctaUrl`, `features[]`, `images[]` (url, alt, sortOrder, isCover).
+- `GET /api/public/products/:code`: detalhe do produto publicado.
+- `GET /api/public/images/:fileName`: serve a imagem (Cache-Control 1 ano, imutável). Acessível mesmo se o sistema não estiver publicado.
+
+Campos do sistema usados: `code`, `name`, `tagline`, `summary`, `description`, `features` (JSON), `ctaUrl`, `published`, `sortOrder`, `active`, `images[]` (fileName, alt, sortOrder, isCover).
 
 ## Pontos de atenção
 
@@ -237,4 +257,3 @@ Substitui a seção anterior "Backup centralizado (fase 2)". Nesta etapa, soment
 Não assumir nenhuma destas; perguntar antes.
 
 - Formato interno do arquivo cifrado.
-- Campos e renderização das páginas de venda (prerender no build ou SSR).

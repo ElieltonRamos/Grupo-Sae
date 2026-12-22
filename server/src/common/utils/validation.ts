@@ -21,6 +21,8 @@ export const ValidationMessages = {
   SYSTEM_CODE: (field: string) => `${field} deve conter apenas letras minúsculas, números e hífen`,
   LICENSE_LIST: () => 'Informe ao menos uma licença',
   LICENSE_UNIQUE_SYSTEM: () => 'Informe no máximo uma licença por sistema',
+  HTTPS_URL: (field: string) => `${field} deve ser um endereço https válido`,
+  FEATURE_LIST: () => 'Lista de funcionalidades inválida',
 };
 
 const onString = (fn: (value: string) => unknown) =>

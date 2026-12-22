@@ -51,15 +51,15 @@ web/
 | ---------------------- | -------------------------------------------------------------- | ------------ |
 | `/`                    | Grupo Sae e os dois setores                                    | Prerender    |
 | `/consultoria`         | Sae Consultoria                                                | Prerender    |
-| `/tecnologia`          | Blue Tech Informática e lista de produtos                      | Prerender    |
-| `/tecnologia/:produto` | Uma página por produto (Blue ERP, PDV, Clinic, Media, Academy) | Prerender    |
+| `/tecnologia`          | Blue Tech Informática e lista de produtos                      | Client (CSR) |
+| `/tecnologia/:code`    | Detalhe do produto                                             | Client (CSR) |
 | `/contato`             | Formas de contato                                              | Prerender    |
 | `/admin/**`            | Painel (login, clientes, resumo)                               | Client (CSR) |
 
 - Definir o modo em `app.routes.server.ts` com `RenderMode.Prerender` (público) e `RenderMode.Client` (admin). Confirmar o nome exato das opções (`outputMode` etc.) na documentação da versão do Angular instalada.
 - `site/` e `admin/` carregados com `loadChildren` (lazy). **O bundle público não pode carregar o painel.**
-- Rotas `:produto` precisam de lista explícita de parâmetros para o prerender (`getPrerenderParams`).
-- **Etapa 3 (em avaliação):** `/tecnologia/:produto` virá do cadastro de sistemas, substituindo a lista fixa de `products.ts`.
+- `/tecnologia` e `/tecnologia/:code` são CSR, alimentadas por `GET /api/public/products` e `GET /api/public/products/:code`. Demais páginas públicas continuam com prerender.
+- `products.ts` removido; produtos vêm do cadastro de sistemas via API pública.
 
 ## Área pública
 
@@ -85,15 +85,17 @@ Código que usa `window`, `document` ou `localStorage` não pode rodar durante o
 Telas previstas (ver escopo no README da raiz):
 
 - **Login.**
-- **Sistemas** (`admin/features/systems/`): listar, criar, editar e inativar. `code` só é definido na criação. Estrutura `admin/features/systems/{components,pages,services,types}`.
-- **Lista de clientes**: busca por nome/CNPJ; filtros por status, plano, sistema e "vence em N dias"; ordenação por coluna; indicador visual da situação calculada (ativa, vence em breve, vencida em tolerância, bloqueada, inativa); botão de copiar chave; ações: editar cliente, adicionar licença.
+- **Sistemas** (`admin/features/systems/`): listar, criar, editar, inativar, **excluir (sem licenças)**. `code` só é definido na criação. Estrutura `admin/features/systems/{components,pages,services,types}`.
+- **Conteúdo da página de venda** do sistema: tagline, resumo, descrição, funcionalidades (título + descrição), link (CTA), imagens (upload JPG/PNG/WebP ≤ 2 MB, ordem, capa), publicação, ordem.
+- **Lista de clientes**: busca por nome/CNPJ; filtros por status, plano, sistema e "vence em N dias"; ordenação por coluna; indicador visual da situação calculada (ativa, vence em breve, vencida em tolerância, bloqueada, inativa); botão de copiar chave; ações: editar cliente, adicionar licença, **excluir (todas licenças inativas)**.
 - **Cliente**: gerenciar as licenças (uma por sistema), com mínimo de uma.
 - **Lista de clientes**: mostrar os sistemas e a situação de cada licença.
 - **Cards de resumo** no topo: total, ativos, vencendo em até 7 dias, vencidos, inativos — **baseados nas licenças**.
 - **Formulário de cliente**: dados do cliente (nome, CNPJ, contato, observações) e suas licenças (sistema, plano, validade, status), contato e observações.
-- **Licença**: renovar (+1 mês), inativar/reativar, utilização (último uso, versão instalada, tipo de negócio e tabelas com registros no último envio).
+- **Licença**: renovar (+1 mês), inativar/reativar, utilização (último uso, versão instalada, tipo de negócio e tabelas com registros no último envio), **excluir (inativa, não única)**.
+- **Backups** por licença: listar e baixar.
 
-Excluir definitivamente deve ser difícil de acionar (escondido, com confirmação). Padrão do botão principal é **inativar**.
+Excluir definitivamente deve ser difícil de acionar (escondido, com confirmação). Padrão do botão principal é **inativar**. Exclusões seguem as mesmas regras da API.
 
 Fora de escopo: histórico de alterações, exportação CSV e esforço de layout responsivo.
 
@@ -122,4 +124,3 @@ Perguntar antes de assumir:
 - Conteúdo de cada setor e de cada produto.
 - `sitemap.xml` depende do domínio da página pública (ainda não definido). `robots.txt` já existe com `Disallow: /admin`.
 - O `/admin` ainda não tem `authGuard` nem o `authInterceptor`; entram junto com o login.
-- Campos e renderização das páginas de venda (prerender no build ou SSR).

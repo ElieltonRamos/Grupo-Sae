@@ -65,15 +65,36 @@ model UsageReport {
 }
 
 model System {
-  id        Int       @id @default(autoincrement())
-  code      String    @unique @db.VarChar(50)
-  name      String
-  active    Boolean   @default(true)
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
+  id          Int            @id @default(autoincrement())
+  code        String         @unique @db.VarChar(50)
+  name        String
+  tagline     String?        @db.VarChar(120)
+  summary     String?        @db.VarChar(160)
+  description String?        @db.Text
+  features    Json?
+  ctaUrl      String?        @map("cta_url") @db.VarChar(500)
+  published   Boolean        @default(false)
+  sortOrder   Int            @default(0) @map("sort_order")
+  active      Boolean        @default(true)
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
   licenses    License[]
+  images      SystemImage[]
 
   @@map("systems")
+}
+
+model SystemImage {
+  id        Int      @id @default(autoincrement())
+  systemId  Int      @map("system_id")
+  system    System   @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  fileName  String   @unique @map("file_name")
+  alt       String   @db.VarChar(160)
+  sortOrder Int      @default(0) @map("sort_order")
+  isCover   Boolean  @default(false) @map("is_cover")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("system_images")
 }
 
 model AdminUser {
