@@ -11,6 +11,7 @@ import { ListCustomersQueryDto } from './dto/list-customers-query.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { getLicenseStatus } from './license-status.js';
 import { Customer, Prisma } from '../../../generated/prisma/client.js';
+import { CustomerUsageResponseDto } from './dto/customer-usage-response.dto.js';
 
 const CUSTOMER_NOT_FOUND = 'Cliente não encontrado';
 const CNPJ_ALREADY_EXISTS = 'Já existe um cliente com este CNPJ';
@@ -111,6 +112,14 @@ export class CustomersService {
 
   async findOne(id: number): Promise<CustomerResponseDto> {
     return new CustomerResponseDto(await this.findOrFail(id));
+  }
+
+  async getUsage(id: number): Promise<CustomerUsageResponseDto | null> {
+    await this.findOrFail(id);
+
+    const report = await this.prisma.client.usageReport.findUnique({ where: { customerId: id } });
+
+    return report ? new CustomerUsageResponseDto(report) : null;
   }
 
   async create(dto: CreateCustomerDto, actor: string): Promise<CustomerResponseDto> {

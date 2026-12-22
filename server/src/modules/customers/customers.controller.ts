@@ -22,6 +22,7 @@ import { CustomersSummaryResponseDto } from './dto/customers-summary-response.dt
 import { ListCustomersQueryDto } from './dto/list-customers-query.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { Role } from '../../../generated/prisma/enums.js';
+import { CustomerUsageResponseDto } from './dto/customer-usage-response.dto.js';
 
 const IdPipe = new ParseIntPipe({ exceptionFactory: () => new BadRequestException('Identificador inválido') });
 
@@ -54,6 +55,18 @@ export class CustomersController {
   @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Cliente não encontrado' })
   findOne(@Param('id', IdPipe) id: number) {
     return this.customersService.findOne(id);
+  }
+
+  @Get(':id/usage')
+  @ApiOperation({ summary: 'Utilização do cliente (último envio)' })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    type: CustomerUsageResponseDto,
+    description: 'Corpo vazio se não houver envio',
+  })
+  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Cliente não encontrado' })
+  usage(@Param('id', IdPipe) id: number) {
+    return this.customersService.getUsage(id);
   }
 
   @Post()
