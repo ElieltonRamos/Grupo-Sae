@@ -18,29 +18,43 @@ enum Role {
 }
 
 model Customer {
-  id          Int          @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   name        String
-  cnpj        String       @unique @db.VarChar(14)
-  plan        Plan
-  licenseKey  String       @unique @map("license_key")
-  validUntil  DateTime     @map("valid_until")
-  graceDays   Int          @default(5) @map("grace_days")
-  active      Boolean      @default(true)
-  contactName String?      @map("contact_name")
-  phone       String?      @db.VarChar(20)
+  cnpj        String    @unique @db.VarChar(14)
+  contactName String?   @map("contact_name")
+  phone       String?   @db.VarChar(20)
   email       String?
-  notes       String?      @db.Text
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
-  usageReport UsageReport?
+  notes       String?   @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  licenses    License[]
 
   @@map("customers")
 }
 
+model License {
+  id          Int          @id @default(autoincrement())
+  customerId  Int          @map("customer_id")
+  customer    Customer     @relation(fields: [customerId], references: [id])
+  systemId    Int          @map("system_id")
+  system      System       @relation(fields: [systemId], references: [id])
+  licenseKey  String       @unique @map("license_key")
+  plan        Plan
+  validUntil  DateTime     @map("valid_until")
+  graceDays   Int          @default(5) @map("grace_days")
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  usageReport UsageReport?
+
+  @@unique([customerId, systemId])
+  @@map("licenses")
+}
+
 model UsageReport {
   id           Int      @id @default(autoincrement())
-  customerId   Int      @unique @map("customer_id")
-  customer     Customer @relation(fields: [customerId], references: [id])
+  licenseId    Int      @unique @map("license_id")
+  license      License  @relation(fields: [licenseId], references: [id])
   loginAt      DateTime @map("login_at")
   version      String
   businessType String   @map("business_type")
@@ -51,12 +65,13 @@ model UsageReport {
 }
 
 model System {
-  id        Int      @id @default(autoincrement())
-  code      String   @unique @db.VarChar(50)
+  id        Int       @id @default(autoincrement())
+  code      String    @unique @db.VarChar(50)
   name      String
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  licenses    License[]
 
   @@map("systems")
 }

@@ -19,6 +19,8 @@ export const ValidationMessages = {
   IS_ISO_DATE: (field: string) => `${field} deve ser uma data ISO 8601`,
   IS_OBJECT: (field: string) => `${field} deve ser um objeto`,
   SYSTEM_CODE: (field: string) => `${field} deve conter apenas letras minúsculas, números e hífen`,
+  LICENSE_LIST: () => 'Informe ao menos uma licença',
+  LICENSE_UNIQUE_SYSTEM: () => 'Informe no máximo uma licença por sistema',
 };
 
 const onString = (fn: (value: string) => unknown) =>

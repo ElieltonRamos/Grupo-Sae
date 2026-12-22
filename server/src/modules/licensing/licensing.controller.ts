@@ -24,7 +24,7 @@ export class LicensingController {
   @ApiOperation({ summary: 'Emitir o token de licença (consumido pelo ERP)' })
   @ApiResponse({ status: HttpStatus.OK, type: LicenseResponseDto })
   @ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'CNPJ inexistente ou chave inválida' })
-  @ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Cliente inativo' })
+  @ApiResponse({ status: HttpStatus.FORBIDDEN, description: 'Licença inativa' })
   license(@Body() dto: LicenseRequestDto) {
     return this.licensingService.issueToken(dto);
   }
@@ -32,7 +32,7 @@ export class LicensingController {
   @Post('usage-report')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Throttle(USAGE_LIMIT)
-  @ApiOperation({ summary: 'Receber o resumo de utilização do ERP (aceita cliente inativo)' })
+  @ApiOperation({ summary: 'Receber o resumo de utilização do ERP (aceita licença inativa)' })
   @ApiResponse({ status: HttpStatus.NO_CONTENT })
   @ApiResponse({ status: HttpStatus.UNAUTHORIZED, description: 'CNPJ inexistente ou chave inválida' })
   async usageReport(@Body() dto: UsageReportDto): Promise<void> {

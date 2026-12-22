@@ -8,18 +8,17 @@ import { getBlockAt } from '../customers/license-status.js';
 import { LicenseRequestDto } from './dto/license-request.dto.js';
 import { LicenseResponseDto } from './dto/license-response.dto.js';
 import { UsageReportDto } from './dto/usage-report.dto.js';
-import { Customer, Prisma } from '../../../generated/prisma/client.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 
 export const LICENSE_ISSUER = 'grupo-sae-licensing';
 
 const INVALID_CREDENTIALS = 'CNPJ ou chave de licença inválidos';
-const CUSTOMER_INACTIVE = 'Cliente inativo';
+const LICENSE_INACTIVE = 'Licença inativa';
 const INVALID_USAGE = 'Resumo de uso inválido';
 const MAX_USAGE_TABLES = 500;
 const MAX_TABLE_NAME_LENGTH = 100;
 
 const UNKNOWN_ACTOR = 'desconhecido';
-const NO_CUSTOMER_KEY = 'sem-cliente';
 
 const digest = (value: string) => createHash('sha256').update(value).digest();
 const safeEqual = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
@@ -39,42 +38,43 @@ export class LicensingService {
     this.keyId = config.getOrThrow<string>('LICENSE_KEY_ID');
   }
 
-  /** Emite o token para cliente ativo, mesmo vencido: quem decide pelos claims é o ERP. */
+  /** Emite o token para licença ativa, mesmo vencida: quem decide pelos claims é o ERP. */
   async issueToken(dto: LicenseRequestDto): Promise<LicenseResponseDto> {
     try {
-      const customer = await this.authenticate(dto);
+      const { customer, license } = await this.authenticate(dto);
       const actor = `cliente:${customer.id}`;
 
-      if (!customer.active) {
-        this.logger.warn(`Licença negada: cliente inativo (actor=${actor}, id=${customer.id})`);
-        throw new ForbiddenException(CUSTOMER_INACTIVE);
+      if (!license.active) {
+        this.logger.warn(`Licença negada: inativa (actor=${actor}, id=${license.id})`);
+        throw new ForbiddenException(LICENSE_INACTIVE);
       }
 
       const licenseToken = await this.jwt.signAsync(
         {
           cnpj: customer.cnpj,
-          plan: customer.plan,
-          validUntil: customer.validUntil.getTime(),
-          blockAt: getBlockAt(customer.validUntil, customer.graceDays).getTime(),
+          system: license.system.code,
+          plan: license.plan,
+          validUntil: license.validUntil.getTime(),
+          blockAt: getBlockAt(license.validUntil, license.graceDays).getTime(),
         },
         { privateKey: this.privateKey, algorithm: 'RS256', keyid: this.keyId, issuer: LICENSE_ISSUER },
       );
 
-      this.logger.log(`Licença emitida (actor=${actor}, id=${customer.id})`);
+      this.logger.log(`Licença emitida (actor=${actor}, id=${license.id})`);
       return new LicenseResponseDto(licenseToken);
     } catch (error) {
       rethrow(this.logger, error, 'Falha ao emitir licença');
     }
   }
 
-  /** Guarda só o último envio por cliente. Aceita também cliente inativo. */
+  /** Guarda só o último envio por licença. Aceita também licença inativa. */
   async recordUsage(dto: UsageReportDto): Promise<void> {
     try {
-      const customer = await this.authenticate(dto);
+      const { customer, license } = await this.authenticate(dto);
       const actor = `cliente:${customer.id}`;
 
       if (!this.isValidUsage(dto.usage)) {
-        this.logger.warn(`Resumo de uso inválido (actor=${actor}, id=${customer.id})`);
+        this.logger.warn(`Resumo de uso inválido (actor=${actor}, id=${license.id})`);
         throw new BadRequestException(INVALID_USAGE);
       }
 
@@ -87,14 +87,14 @@ export class LicensingService {
       };
 
       await this.prisma.client.usageReport.upsert({
-        where: { customerId: customer.id },
-        create: { customerId: customer.id, ...data },
+        where: { licenseId: license.id },
+        create: { licenseId: license.id, ...data },
         update: data,
         select: { id: true },
       });
 
       this.logger.log(
-        `Resumo de uso recebido (actor=${actor}, id=${customer.id}, tabelas=${Object.keys(dto.usage).length})`,
+        `Resumo de uso recebido (actor=${actor}, id=${license.id}, tabelas=${Object.keys(dto.usage).length})`,
       );
     } catch (error) {
       rethrow(this.logger, error, 'Falha ao registrar resumo de uso');
@@ -102,16 +102,19 @@ export class LicensingService {
   }
 
   /** CNPJ inexistente e chave errada têm a mesma resposta e o mesmo custo de comparação. */
-  private async authenticate(dto: LicenseRequestDto): Promise<Customer> {
-    const customer = await this.prisma.client.customer.findUnique({ where: { cnpj: dto.cnpj } });
-    const keyMatches = safeEqual(dto.licenseKey, customer?.licenseKey ?? NO_CUSTOMER_KEY);
+  private async authenticate(dto: LicenseRequestDto) {
+    const customer = await this.prisma.client.customer.findUnique({
+      where: { cnpj: dto.cnpj },
+      include: { licenses: { include: { system: true } } },
+    });
+    const license = customer?.licenses.find((item) => safeEqual(dto.licenseKey, item.licenseKey));
 
-    if (!customer || !keyMatches) {
+    if (!customer || !license) {
       this.logger.warn(`Acesso negado: CNPJ ou chave inválidos (actor=${UNKNOWN_ACTOR})`);
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
-    return customer;
+    return { customer, license };
   }
 
   private isValidUsage(usage: unknown): usage is Record<string, number> {

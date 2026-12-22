@@ -1,44 +1,59 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/database/prisma.service.js';
 import { PaginatedResponseDto } from '../../common/dto/paginated-response.dto.js';
-import { addMonthsSameDay, endOfDay, toDateOnly } from '../../common/utils/date-utils.js';
-import { generateLicenseKey } from '../../common/utils/license-key.js';
 import { rethrow } from '../../common/utils/logging.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
+import { CreateLicenseDto } from './dto/create-license.dto.js';
+import { CustomerLicenseResponseDto } from './dto/customer-license-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
 import { CustomersSummaryResponseDto } from './dto/customers-summary-response.dto.js';
 import { ListCustomersQueryDto } from './dto/list-customers-query.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
 import { getLicenseStatus } from './license-status.js';
-import { Customer, Prisma } from '../../../generated/prisma/client.js';
-import { CustomerUsageResponseDto } from './dto/customer-usage-response.dto.js';
+import { LicensesService } from './licenses.service.js';
+import { Prisma, Customer, License, System } from '../../../generated/prisma/client.js';
 
 const CUSTOMER_NOT_FOUND = 'Cliente não encontrado';
 const CNPJ_ALREADY_EXISTS = 'Já existe um cliente com este CNPJ';
+
+const include = {
+  licenses: { include: { system: true }, orderBy: { system: { name: 'asc' } } },
+} satisfies Prisma.CustomerInclude;
+
+type CustomerWithLicenses = Prisma.CustomerGetPayload<{ include: typeof include }>;
 
 @Injectable()
 export class CustomersService {
   private readonly logger = new Logger(CustomersService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly licensesService: LicensesService,
+  ) {}
 
   async findAll(query: ListCustomersQueryDto): Promise<PaginatedResponseDto<CustomerResponseDto>> {
     const now = new Date();
     const where: Prisma.CustomerWhereInput = {};
-
-    if (query.plan) where.plan = query.plan;
 
     if (query.search) {
       const digits = query.search.replace(/\D/g, '');
       where.OR = [{ name: { contains: query.search } }, ...(digits ? [{ cnpj: { contains: digits } }] : [])];
     }
 
-    // A situação depende de active, validUntil e graceDays por linha; com o volume
-    // de clientes, filtrar, ordenar e paginar em memória é mais simples que SQL.
-    const rows = await this.prisma.client.customer.findMany({ where });
+    const rows = await this.prisma.client.customer.findMany({ where, include });
 
-    const filtered = rows.filter((customer) => {
-      const { status, daysRemaining } = getLicenseStatus(customer, now);
+    const hasLicenseFilter =
+      query.systemId !== undefined ||
+      query.plan !== undefined ||
+      query.status !== undefined ||
+      query.expiresInDays !== undefined;
+
+    // Os filtros precisam ser atendidos pela mesma licença.
+    const matches = (license: CustomerWithLicenses['licenses'][number]) => {
+      if (query.systemId !== undefined && license.systemId !== query.systemId) return false;
+      if (query.plan && license.plan !== query.plan) return false;
+
+      const { status, daysRemaining } = getLicenseStatus(license, now);
 
       if (query.status && status !== query.status) return false;
 
@@ -51,26 +66,33 @@ export class CustomersService {
       }
 
       return true;
-    });
+    };
+
+    const filtered = hasLicenseFilter ? rows.filter((customer) => customer.licenses.some(matches)) : rows;
+
+    // Vencimento mais próximo entre as licenças ativas (só a do sistema filtrado, se houver).
+    const nextExpiry = (customer: CustomerWithLicenses) =>
+      Math.min(
+        Number.MAX_SAFE_INTEGER,
+        ...customer.licenses
+          .filter((l) => l.active && (query.systemId === undefined || l.systemId === query.systemId))
+          .map((l) => l.validUntil.getTime()),
+      );
 
     const direction = query.order === 'desc' ? -1 : 1;
-    const byName = (a: Customer, b: Customer) => a.name.localeCompare(b.name, 'pt-BR');
 
     filtered.sort((a, b) => {
       let result: number;
 
       switch (query.sortBy) {
         case 'validUntil':
-          result = a.validUntil.getTime() - b.validUntil.getTime();
+          result = nextExpiry(a) - nextExpiry(b);
           break;
         case 'createdAt':
           result = a.createdAt.getTime() - b.createdAt.getTime();
           break;
-        case 'plan':
-          result = a.plan.localeCompare(b.plan) || byName(a, b);
-          break;
         default:
-          result = byName(a, b);
+          result = a.name.localeCompare(b.name, 'pt-BR');
       }
 
       return (result || a.id - b.id) * direction;
@@ -84,7 +106,7 @@ export class CustomersService {
 
   async summary(): Promise<CustomersSummaryResponseDto> {
     const now = new Date();
-    const rows = await this.prisma.client.customer.findMany({
+    const rows = await this.prisma.client.license.findMany({
       select: { active: true, validUntil: true, graceDays: true },
     });
     const counts = { total: rows.length, active: 0, expiring: 0, expired: 0, inactive: 0 };
@@ -113,31 +135,26 @@ export class CustomersService {
     return new CustomerResponseDto(await this.findOrFail(id));
   }
 
-  async getUsage(id: number): Promise<CustomerUsageResponseDto | null> {
-    await this.findOrFail(id);
-
-    const report = await this.prisma.client.usageReport.findUnique({ where: { customerId: id } });
-
-    return report ? new CustomerUsageResponseDto(report) : null;
-  }
-
   async create(dto: CreateCustomerDto, actor: string): Promise<CustomerResponseDto> {
     try {
       await this.assertCnpjAvailable(dto.cnpj, actor);
+
+      await this.licensesService.assertSystemsAvailable(
+        dto.licenses.map((license) => license.systemId),
+        actor,
+      );
 
       const customer = await this.prisma.client.customer.create({
         data: {
           name: dto.name,
           cnpj: dto.cnpj,
-          plan: dto.plan,
-          licenseKey: generateLicenseKey(),
-          validUntil: endOfDay(dto.validUntil),
-          graceDays: dto.graceDays,
           contactName: dto.contactName,
           phone: dto.phone,
           email: dto.email,
           notes: dto.notes,
+          licenses: { create: dto.licenses.map((license) => this.licensesService.buildData(license)) },
         },
+        include,
       });
 
       this.logger.log(`Cliente criado (actor=${actor}, id=${customer.id})`);
@@ -154,8 +171,6 @@ export class CustomersService {
       const candidates: Record<string, unknown> = {
         name: dto.name,
         cnpj: dto.cnpj,
-        plan: dto.plan,
-        graceDays: dto.graceDays,
         contactName: dto.contactName,
         phone: dto.phone,
         email: dto.email,
@@ -165,13 +180,9 @@ export class CustomersService {
       const data: Record<string, unknown> = {};
 
       for (const [field, value] of Object.entries(candidates)) {
-        if (value !== undefined && value !== current[field as keyof Customer]) {
+        if (value !== undefined && value !== current[field as keyof CustomerWithLicenses]) {
           data[field] = value;
         }
-      }
-
-      if (dto.validUntil !== undefined && dto.validUntil !== toDateOnly(current.validUntil)) {
-        data.validUntil = endOfDay(dto.validUntil);
       }
 
       const changed = Object.keys(data);
@@ -188,6 +199,7 @@ export class CustomersService {
       const customer = await this.prisma.client.customer.update({
         where: { id },
         data: data as Prisma.CustomerUpdateInput,
+        include,
       });
 
       this.logger.log(`Cliente editado (actor=${actor}, id=${id}, campos=${changed.join(',')})`);
@@ -197,44 +209,8 @@ export class CustomersService {
     }
   }
 
-  /** Renova para o mesmo dia do mês seguinte, sempre a partir do vencimento atual. */
-  async renew(id: number, actor: string): Promise<CustomerResponseDto> {
-    try {
-      const current = await this.findOrFail(id);
-      const next = addMonthsSameDay(toDateOnly(current.validUntil), 1);
-
-      const customer = await this.prisma.client.customer.update({
-        where: { id },
-        data: { validUntil: endOfDay(next) },
-      });
-
-      this.logger.log(`Licença renovada (actor=${actor}, id=${id}, campos=validUntil)`);
-      return new CustomerResponseDto(customer);
-    } catch (error) {
-      rethrow(this.logger, error, `Falha ao renovar licença (actor=${actor}, id=${id})`);
-    }
-  }
-
-  async setActive(id: number, active: boolean, actor: string): Promise<CustomerResponseDto> {
-    try {
-      const current = await this.findOrFail(id);
-
-      if (current.active === active) {
-        this.logger.warn(`Cliente já está ${active ? 'ativo' : 'inativo'} (actor=${actor}, id=${id})`);
-        return new CustomerResponseDto(current);
-      }
-
-      const customer = await this.prisma.client.customer.update({ where: { id }, data: { active } });
-
-      this.logger.log(`Cliente ${active ? 'reativado' : 'inativado'} (actor=${actor}, id=${id})`);
-      return new CustomerResponseDto(customer);
-    } catch (error) {
-      rethrow(this.logger, error, `Falha ao alterar situação do cliente (actor=${actor}, id=${id})`);
-    }
-  }
-
-  private async findOrFail(id: number): Promise<Customer> {
-    const customer = await this.prisma.client.customer.findUnique({ where: { id } });
+  private async findOrFail(id: number): Promise<CustomerWithLicenses> {
+    const customer = await this.prisma.client.customer.findUnique({ where: { id }, include });
 
     if (!customer) {
       this.logger.warn(`Cliente não encontrado (id=${id})`);

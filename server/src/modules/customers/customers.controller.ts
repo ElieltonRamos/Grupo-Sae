@@ -3,7 +3,6 @@ import {
   Body,
   Controller,
   Get,
-  HttpCode,
   HttpStatus,
   Param,
   ParseIntPipe,
@@ -15,14 +14,16 @@ import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagg
 import { CurrentUser, type JwtPayload } from '../../common/decorators/current-user.decorator.js';
 import { ApiPaginatedResponse } from '../../common/decorators/api-paginated-response.decorator.js';
 import { Roles } from '../../common/decorators/roles.decorator.js';
-import { CustomersService } from './customers.service.js';
+import { Role } from '../../../generated/prisma/enums.js';
 import { CreateCustomerDto } from './dto/create-customer.dto.js';
+import { CreateLicenseDto } from './dto/create-license.dto.js';
+import { CustomerLicenseResponseDto } from './dto/customer-license-response.dto.js';
 import { CustomerResponseDto } from './dto/customer-response.dto.js';
 import { CustomersSummaryResponseDto } from './dto/customers-summary-response.dto.js';
 import { ListCustomersQueryDto } from './dto/list-customers-query.dto.js';
 import { UpdateCustomerDto } from './dto/update-customer.dto.js';
-import { Role } from '../../../generated/prisma/enums.js';
-import { CustomerUsageResponseDto } from './dto/customer-usage-response.dto.js';
+import { CustomersService } from './customers.service.js';
+import { LicensesService } from './licenses.service.js';
 
 const IdPipe = new ParseIntPipe({ exceptionFactory: () => new BadRequestException('Identificador inválido') });
 
@@ -33,7 +34,10 @@ const toActor = (user: JwtPayload) => `admin:${user.sub}`;
 @Roles(Role.admin)
 @Controller('customers')
 export class CustomersController {
-  constructor(private readonly customersService: CustomersService) {}
+  constructor(
+    private readonly customersService: CustomersService,
+    private readonly licensesService: LicensesService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Listar clientes com busca, filtros e ordenação' })
@@ -57,18 +61,6 @@ export class CustomersController {
     return this.customersService.findOne(id);
   }
 
-  @Get(':id/usage')
-  @ApiOperation({ summary: 'Utilização do cliente (último envio)' })
-  @ApiResponse({
-    status: HttpStatus.OK,
-    type: CustomerUsageResponseDto,
-    description: 'Corpo vazio se não houver envio',
-  })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Cliente não encontrado' })
-  usage(@Param('id', IdPipe) id: number) {
-    return this.customersService.getUsage(id);
-  }
-
   @Post()
   @ApiOperation({ summary: 'Criar cliente (a chave de licença é gerada pelo servidor)' })
   @ApiResponse({ status: HttpStatus.CREATED, type: CustomerResponseDto })
@@ -86,30 +78,10 @@ export class CustomersController {
     return this.customersService.update(id, dto, toActor(user));
   }
 
-  @Post(':id/renew')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Renovar licença para o mesmo dia do mês seguinte' })
-  @ApiResponse({ status: HttpStatus.OK, type: CustomerResponseDto })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Cliente não encontrado' })
-  renew(@Param('id', IdPipe) id: number, @CurrentUser() user: JwtPayload) {
-    return this.customersService.renew(id, toActor(user));
-  }
-
-  @Post(':id/inactivate')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Inativar cliente (bloqueio imediato, sem tolerância)' })
-  @ApiResponse({ status: HttpStatus.OK, type: CustomerResponseDto })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Cliente não encontrado' })
-  inactivate(@Param('id', IdPipe) id: number, @CurrentUser() user: JwtPayload) {
-    return this.customersService.setActive(id, false, toActor(user));
-  }
-
-  @Post(':id/reactivate')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reativar cliente' })
-  @ApiResponse({ status: HttpStatus.OK, type: CustomerResponseDto })
-  @ApiResponse({ status: HttpStatus.NOT_FOUND, description: 'Cliente não encontrado' })
-  reactivate(@Param('id', IdPipe) id: number, @CurrentUser() user: JwtPayload) {
-    return this.customersService.setActive(id, true, toActor(user));
+  @Post(':id/licenses')
+  @ApiOperation({ summary: 'Adicionar licença ao cliente' })
+  @ApiResponse({ status: HttpStatus.CREATED, type: CustomerLicenseResponseDto })
+  addLicense(@Param('id', IdPipe) id: number, @Body() dto: CreateLicenseDto, @CurrentUser() user: JwtPayload) {
+    return this.licensesService.add(id, dto, toActor(user));
   }
 }

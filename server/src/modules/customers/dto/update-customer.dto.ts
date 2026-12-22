@@ -1,27 +1,21 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
-  IsEnum,
-  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   Length,
-  Max,
   MaxLength,
-  Min,
   ValidateIf,
 } from 'class-validator';
 import {
   digits,
   digitsOrNull,
-  IsDateOnly,
   notUndefined,
   trim,
   trimOrNull,
   ValidationMessages,
 } from '../../../common/utils/validation.js';
-import { Plan } from '../../../../generated/prisma/enums.js';
 
 export class UpdateCustomerDto {
   @ApiPropertyOptional({ description: 'Nome do cliente', example: 'Academia Blue' })
@@ -38,26 +32,6 @@ export class UpdateCustomerDto {
   @IsString({ message: ValidationMessages.IS_STRING('O CNPJ') })
   @Length(14, 14, { message: ValidationMessages.EXACT_DIGITS('O CNPJ', 14) })
   cnpj?: string;
-
-  @ApiPropertyOptional({ description: 'Plano', enum: Plan, example: Plan.pro })
-  @ValidateIf(notUndefined)
-  @IsEnum(Plan, { message: ValidationMessages.IS_ENUM('O plano', Object.values(Plan)) })
-  plan?: Plan;
-
-  @ApiPropertyOptional({
-    description: 'Último dia de validade (AAAA-MM-DD, vence no fim do dia)',
-    example: '2027-01-31',
-  })
-  @ValidateIf(notUndefined)
-  @IsDateOnly({ message: ValidationMessages.IS_DATE_ONLY('A validade') })
-  validUntil?: string;
-
-  @ApiPropertyOptional({ description: 'Dias de tolerância após o vencimento', example: 5, minimum: 0, maximum: 365 })
-  @ValidateIf(notUndefined)
-  @IsInt({ message: ValidationMessages.IS_INT('A tolerância') })
-  @Min(0, { message: ValidationMessages.MIN('A tolerância', 0) })
-  @Max(365, { message: ValidationMessages.MAX('A tolerância', 365) })
-  graceDays?: number;
 
   @ApiPropertyOptional({ description: 'Nome do contato', example: 'Maria', type: String, nullable: true })
   @IsOptional()

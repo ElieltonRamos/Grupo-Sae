@@ -6,7 +6,7 @@ import { trim, ValidationMessages } from '../../../common/utils/validation.js';
 import { LICENSE_STATUSES, type LicenseStatus } from '../license-status.js';
 import { Plan } from '../../../../generated/prisma/enums.js';
 
-export const CUSTOMER_SORT_FIELDS = ['name', 'validUntil', 'createdAt', 'plan'] as const;
+export const CUSTOMER_SORT_FIELDS = ['name', 'validUntil', 'createdAt'] as const;
 export type CustomerSortField = (typeof CUSTOMER_SORT_FIELDS)[number];
 
 export class ListCustomersQueryDto extends PaginationQueryDto {
@@ -26,6 +26,13 @@ export class ListCustomersQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(Plan, { message: ValidationMessages.IS_ENUM('O plano', Object.values(Plan)) })
   plan?: Plan;
+
+  @ApiPropertyOptional({ description: 'Somente clientes com licença deste sistema', example: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: ValidationMessages.IS_INT('O sistema') })
+  @Min(1, { message: ValidationMessages.MIN('O sistema', 1) })
+  systemId?: number;
 
   @ApiPropertyOptional({
     description: 'Licenças ainda válidas que vencem em até N dias',

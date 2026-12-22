@@ -1,25 +1,25 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMinSize,
+  ArrayUnique,
+  IsArray,
   IsEmail,
-  IsEnum,
-  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   Length,
-  Max,
   MaxLength,
-  Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import {
   digits,
   digitsOrNull,
-  IsDateOnly,
   trim,
   trimOrNull,
   ValidationMessages,
 } from '../../../common/utils/validation.js';
-import { Plan } from '../../../../generated/prisma/enums.js';
+import { CreateLicenseDto } from './create-license.dto.js';
 
 export class CreateCustomerDto {
   @ApiProperty({ description: 'Nome do cliente', example: 'Academia Blue' })
@@ -35,26 +35,15 @@ export class CreateCustomerDto {
   @Length(14, 14, { message: ValidationMessages.EXACT_DIGITS('O CNPJ', 14) })
   cnpj: string;
 
-  @ApiProperty({ description: 'Plano', enum: Plan, example: Plan.pro })
-  @IsEnum(Plan, { message: ValidationMessages.IS_ENUM('O plano', Object.values(Plan)) })
-  plan: Plan;
-
-  @ApiProperty({ description: 'Último dia de validade (AAAA-MM-DD, vence no fim do dia)', example: '2027-01-31' })
-  @IsDateOnly({ message: ValidationMessages.IS_DATE_ONLY('A validade') })
-  validUntil: string;
-
-  @ApiPropertyOptional({
-    description: 'Dias de tolerância após o vencimento',
-    example: 5,
-    default: 5,
-    minimum: 0,
-    maximum: 365,
+  @ApiProperty({ type: [CreateLicenseDto] })
+  @IsArray({ message: ValidationMessages.LICENSE_LIST() })
+  @ArrayMinSize(1, { message: ValidationMessages.LICENSE_LIST() })
+  @ArrayUnique((license: CreateLicenseDto) => license?.systemId, {
+    message: ValidationMessages.LICENSE_UNIQUE_SYSTEM(),
   })
-  @IsOptional()
-  @IsInt({ message: ValidationMessages.IS_INT('A tolerância') })
-  @Min(0, { message: ValidationMessages.MIN('A tolerância', 0) })
-  @Max(365, { message: ValidationMessages.MAX('A tolerância', 365) })
-  graceDays?: number;
+  @ValidateNested({ each: true, message: ValidationMessages.LICENSE_LIST() })
+  @Type(() => CreateLicenseDto)
+  licenses: CreateLicenseDto[];
 
   @ApiPropertyOptional({ description: 'Nome do contato', example: 'Maria', type: String, nullable: true })
   @IsOptional()
