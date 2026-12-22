@@ -1,7 +1,17 @@
 import { Logger } from '@nestjs/common';
 
-const ENV_KEYS = ['PORT', 'ENVIRONMENT', 'DATABASE_URL', 'JWT_SECRET', 'JWT_EXPIRES_IN', 'CORS_ORIGIN'];
+const ENV_KEYS = [
+  'PORT',
+  'ENVIRONMENT',
+  'DATABASE_URL',
+  'JWT_SECRET',
+  'JWT_EXPIRES_IN',
+  'CORS_ORIGIN',
+  'LICENSE_PRIVATE_KEY',
+  'LICENSE_KEY_ID',
+];
 const SENSITIVE = ['PASSWORD', 'SECRET', 'TOKEN', 'KEY'];
+const PUBLIC_KEYS = ['LICENSE_KEY_ID'];
 
 function maskDatabaseUrl(value: string): string {
   try {
@@ -15,6 +25,7 @@ function maskDatabaseUrl(value: string): string {
 
 function format(key: string, value: string): string {
   if (key === 'DATABASE_URL') return maskDatabaseUrl(value);
+  if (PUBLIC_KEYS.includes(key)) return value;
   return SENSITIVE.some((word) => key.includes(word)) ? '***' : value;
 }
 

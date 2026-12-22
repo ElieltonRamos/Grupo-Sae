@@ -65,10 +65,10 @@ server/
     │   ├── decorators/    # @Public, @CurrentUser, @Roles
     │   ├── guards/        # JwtAuthGuard, RolesGuard
     │   ├── scripts/       # gerenciador de banco (CLI): migrations, admin, backup, restore
-    │   └── utils/         # validation.ts (ValidationMessages, @Transform, validadores), date-utils.ts
+    │   └── utils/         # validation.ts (ValidationMessages, @Transform, validadores), date-utils.ts, cnpj.ts, license-key.ts
     └── modules/
         ├── auth/          # login do admin
-        ├── customers/     # CRUD de clientes/licenças (admin)
+        ├── customers/     # CRUD de clientes/licenças (admin), license-status.ts
         ├── licensing/     # rotas dos apps instalados (contrato fixo)
         ├── usage/         # usage-report e resumo de utilização
         └── backup/        # fase 2
@@ -115,74 +115,71 @@ Dentro de cada módulo: `module`, `controller`, `service`, `dto/` (e `entities/`
 - Exceptions nativas do NestJS com texto em pt-BR (`NotFoundException('Cliente não encontrado')`). Mensagem repetida no mesmo service vira constante no topo do arquivo.
 - Não repassar erro técnico (Prisma, banco, disco) ao usuário; propagar e logar como `error`.
 
-## Contrato de compatibilidade (apps já instalados)
+## Contrato de licenciamento
 
-**Não alterar sem pedido explícito.** Origem: lado cliente dos apps Blue (`LicenseSystemService`).
+Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até todos os clientes migrarem; os dois não compartilham dados. Não há migração: os clientes são cadastrados de novo no painel, com chave nova. Este contrato vale para a versão do ERP que usa este servidor.
 
-### `GET /api/license/:cnpj?licenseKey=<chave>`
+**Regras**
+- Cliente inativo é bloqueado na hora, sem tolerância (efetivo quando o app consulta o servidor).
+- Pode ficar offline até a licença vencer. Depois do vencimento há tolerância de `graceDays` dias; passado esse prazo, bloqueia.
+- O cliente avisa 3 dias antes do vencimento e avisa depois de vencida.
+- Só `401` e `403` são rejeição explícita: o cliente limpa o token e bloqueia.
+- Qualquer outra situação (sem internet, servidor fora, 404 de rota ou host, 400, 408, 429, 5xx, timeout, resposta sem token) é falha de comunicação: o cliente segue a validade do token salvo. **Nunca devolver 401/403 por erro interno.**
 
-- Sem autenticação (`@Public`). Timeout do cliente: 10 s.
-- Sucesso: HTTP 200 com `{ "licenseToken": "<jwt>" }`. Resposta sem `licenseToken` é tratada pelo cliente como rejeição.
-- Rejeição explícita: HTTP **4xx**, exceto 408 e 429. O cliente limpa o token e bloqueia o sistema.
-- 5xx, 408, 429, timeout ou falha de rede: o cliente mantém o token em cache e segue em modo offline (tolerância `maxOfflineDays`). **Nunca devolver 4xx por erro interno ou indisponibilidade**; isso bloquearia o cliente.
-- Códigos 4xx exatos usados hoje: confirmar no servidor antigo.
+**`POST /api/license`** (`@Public`)
+- Body: `{ cnpj, licenseKey }`, com `cnpj` só dígitos. A chave vai no body, nunca na URL.
+- `200 { licenseToken }` para cliente ativo, inclusive vencido ou em tolerância (o cliente decide pelos claims).
+- `401`: CNPJ inexistente ou chave inválida, com a mesma resposta nos dois casos (não permite descobrir CNPJs).
+- `403`: cliente inativo, só informado quando CNPJ e chave estão corretos.
 
-### Token (`licenseToken`)
+**Token (`licenseToken`)**
+- JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `plan` (`basic` | `pro`), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
+- O cliente verifica com a chave pública embutida, escolhida pelo `kid` (aceita mais de uma). Bloqueia se `agora < iat` (relógio voltado).
+- Estados no cliente, com a mesma regra online e offline: `active`, `expiring` (até 3 dias), `grace`, `blocked`.
+- Calculado em `modules/customers/license-status.ts` (`getLicenseStatus`, `getBlockAt`), reaproveitado pelo licenciamento.
 
-- JWT **RS256**, `issuer: "blue-pdv-licensing"`, verificado no cliente com a chave pública embutida.
-- Claims obrigatórios e numéricos: `companyId`, `licenseValidUntil` (**milissegundos** epoch), `maxOfflineDays`, `iat` e `exp` (**segundos** epoch).
-- `cnpj` (string, deve ser igual ao CNPJ da empresa no cliente) e `plan` (`"basic"` | `"pro"`).
-- Claim ausente, não numérico ou `plan` diferente de `basic`/`pro`: o cliente descarta o token.
-- O cliente ignora `exp` na verificação da assinatura e trata a expiração pelos claims acima.
+**Chaves:** par RS256 novo (não reutilizar o do servidor antigo). Chave privada somente no ambiente do servidor, nunca no repositório.
 
-### Comportamento do cliente que depende do servidor
-
-- Licença vencida (`agora > licenseValidUntil`): o cliente entra em modo offline por `maxOfflineDays` dias contados do vencimento; depois bloqueia.
-- Sem conexão com token em cache: tolerância de `maxOfflineDays` dias a partir de `iat`.
-- Aviso de vencimento no cliente quando faltam 3 dias ou menos.
-- Cliente `Inativa` no painel deve resultar em rejeição (4xx) na consulta. Confirmar o comportamento atual antes de migrar.
-
-### `POST /api/usage-report`
-
-- Sem autenticação (`@Public`). Timeout do cliente: 5 s. O cliente nunca depende da resposta (falha só gera `warn`).
-- Body enviado pelos apps: `cnpj`, `licenseKey`, `loginAt` (ISO 8601), `version`, `businessType`, `usage` (objeto `{ nomeDaTabela: númeroDeLinhas }`).
-- Autenticar o envio pelo par `cnpj` + `licenseKey`.
-- Responder 5xx apenas em falha real do servidor: o cliente tenta de novo no mesmo dia nesse caso e não tenta de novo em 4xx.
-
-### Chaves
-
-- A chave privada atual não pode mudar sem nova versão dos apps. Chave nova só entra com `kid` e com os apps aceitando mais de uma chave pública.
-- Chave privada somente no ambiente do servidor. Nunca no repositório.
+**`POST /api/usage-report`** (`@Public`)
+- Body: `cnpj`, `licenseKey`, `loginAt` (ISO 8601), `version`, `businessType`, `usage` (objeto `{ nomeDaTabela: boolean }`, `true` = a tabela tem registros).
+- Autentica por `cnpj` + `licenseKey` (inválido: `401`). **Aceita também clientes inativos**, para saber quem está tentando voltar.
+- Guarda só o último envio por cliente (upsert), com `receivedAt` do servidor.
+- A métrica de utilização (proporção de tabelas com registros) é calculada na leitura, a partir do `usage` bruto.
+- O cliente nunca depende da resposta (timeout de 5 s). `5xx` só em falha real do servidor.
 
 ## Modelo de dados (inicial)
 
 Derivado do painel atual ("Gestão de Licenças") e do `usage-report`. **A fonte de verdade é `prisma/schema.prisma`**; alinhar este trecho depois de criado.
 
-| Entidade      | Campos principais                                                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Customer`    | `id`, `name`, `cnpj` (único), `plan` (`basic` \| `pro`), `licenseKey`, `validUntil`, `maxOfflineDays`, `active`, `isTest`, `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
-| `UsageReport` | `id`, `customerId`, `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt`                                                                            |
+| Entidade | Campos principais |
+|---|---|
+| `Customer` | `id`, `name`, `cnpj` (único, 14 dígitos), `plan` (`basic` \| `pro`), `licenseKey` (único, gerada pelo servidor), `validUntil`, `graceDays` (padrão 5), `active`, `isTest`, `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
+| `UsageReport` | `customerId` (único), `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt` |
 | `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
 
 Observações:
-
-- O painel tem "Copiar chave": a `licenseKey` precisa ser recuperável (não apenas hash).
-- Em aberto: guardar só o último `usage-report` por cliente ou histórico. `UsageReport` ainda não está no schema.
-- CNPJ guardado só com dígitos e formatado na resposta.
+- `licenseKey` no formato `XXXXX-XXXXX-XXXXX-XXXXX`, sempre gerada pelo servidor e recuperável (botão "Copiar chave"). Nenhum DTO aceita `licenseKey`.
+- `validUntil` guarda o instante do fim do dia em `America/Sao_Paulo` (UTC-3 fixo). As respostas da API trazem `AAAA-MM-DD`.
+- CNPJ guardado só com dígitos, validado só pelo tamanho (14), e formatado na resposta.
+- `isTest` é só uma marcação visual: existe uma única licença de homologação e ela não tem comportamento especial.
+- `UsageReport` ainda não está no schema.
 
 ## API do admin (`/api/admin/*`)
 
 Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do licenciamento.
 
 - `auth`: `POST /api/auth/login` (`@Public`) com `email` e `password`; retorna `accessToken`.
-- `customers`: listar com busca, filtros (status, plano, "vence em N dias", teste) e ordenação; criar; editar; **renovar** (+30 dias, +1 ano); **inativar/reativar** (sem exclusão definitiva por padrão); marcar como teste.
-- Resumo para os cards: total, ativos, vencendo em até 7 dias, vencidos, inativos.
+- `customers`:
+  - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `status`, `plan`, `isTest`, `expiresInDays`, `sortBy` (`name`, `validUntil`, `createdAt`, `plan`) e `order`. Filtra e ordena em memória, porque a situação depende de três campos por linha.
+  - `GET /api/customers/summary`, `GET /api/customers/:id`, `POST /api/customers`, `PATCH /api/customers/:id`.
+  - `POST /api/customers/:id/renew`: mesmo dia do mês seguinte, sempre a partir do vencimento atual (dia inexistente vira o último dia do mês). Há um único botão de renovação, +1 mês.
+  - `POST /api/customers/:id/inactivate` e `/reactivate`. Sem exclusão definitiva.
+- Resumo para os cards: total, ativos (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive`.
 - Utilização por cliente: último uso, versão, tipo de negócio e contagens do último `usage-report`.
 
 ### Situação calculada da licença
 
-Calculada no servidor a partir de `active`, `validUntil` e `maxOfflineDays`:
-`inativa` · `ativa` · `vence em até 7 dias` · `vencida em tolerância` · `vencida bloqueada`.
+Calculada no servidor (`modules/customers/license-status.ts`) a partir de `active`, `validUntil` e `graceDays`: `inactive`, `active`, `expiring` (vence em até 7 dias), `grace` (vencida, dentro dos `graceDays`) e `blocked`. `daysRemaining` traz os dias de calendário até o vencimento (`active`/`expiring`) ou até o bloqueio (`grace`); 0 é o último dia. O resumo dos cards traz `total`, `active` (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive`.
 
 ## Segurança do admin
 
@@ -199,8 +196,8 @@ Sem desenho fechado. Direção discutida, **não implementar sem confirmação**
 
 ## Pontos de atenção
 
-1. Contrato de compatibilidade acima: qualquer mudança em rotas públicas exige testar com um app Blue real em versão antiga.
-2. 4xx = rejeição; 5xx/timeout = indisponibilidade. Não inverter.
-3. Datas do token: `licenseValidUntil` em milissegundos, `iat`/`exp` em segundos.
-4. Testes: ainda inexistentes. Cobrir primeiro o módulo `licensing` (geração e claims do token, códigos HTTP).
+1. Qualquer mudança nas rotas públicas do licenciamento exige testar com o ERP atualizado.
+2. Só `401` e `403` bloqueiam o cliente. Qualquer outro erro nunca deve bloquear.
+3. Datas do token: `validUntil` e `blockAt` em milissegundos, `iat` em segundos.
+4. Testes: ainda inexistentes. Cobrir primeiro o módulo `licensing` (geração e claims do token, códigos HTTP) e `license-status.ts` (fronteiras do dia, tolerância).
 5. Hospedagem ainda não definida (ver README da raiz). Em ambientes serverless, jobs agendados e disco persistente não funcionam.

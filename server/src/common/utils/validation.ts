@@ -1,8 +1,4 @@
-import {
-  registerDecorator,
-  ValidationArguments,
-  ValidationOptions,
-} from 'class-validator';
+import { registerDecorator, ValidationArguments, ValidationOptions } from 'class-validator';
 import { Transform, TransformFnParams } from 'class-transformer';
 
 export const ValidationMessages = {
@@ -12,31 +8,26 @@ export const ValidationMessages = {
   IS_NUMBER: (field: string) => `${field} deve ser um número`,
   IS_BOOLEAN: (field: string) => `${field} deve ser verdadeiro ou falso`,
   IS_EMAIL: (field: string) => `${field} deve ser um e-mail válido`,
-  IS_ENUM: (field: string, values: readonly string[]) =>
-    `${field} deve ser um dos valores: ${values.join(', ')}`,
+  IS_ENUM: (field: string, values: readonly string[]) => `${field} deve ser um dos valores: ${values.join(', ')}`,
   MIN: (field: string, min: number) => `${field} deve ser no mínimo ${min}`,
   MAX: (field: string, max: number) => `${field} deve ser no máximo ${max}`,
-  MIN_LENGTH: (field: string, min: number) =>
-    `${field} deve ter no mínimo ${min} caracteres`,
-  MAX_LENGTH: (field: string, max: number) =>
-    `${field} deve ter no máximo ${max} caracteres`,
+  MIN_LENGTH: (field: string, min: number) => `${field} deve ter no mínimo ${min} caracteres`,
+  MAX_LENGTH: (field: string, max: number) => `${field} deve ter no máximo ${max} caracteres`,
   IS_DATE_ONLY: (field: string) => `${field} deve estar no formato AAAA-MM-DD`,
   IS_TIME_ONLY: (field: string) => `${field} deve estar no formato HH:mm`,
   EXACT_DIGITS: (field: string, length: number) => `${field} deve ter ${length} dígitos`,
+  IS_ISO_DATE: (field: string) => `${field} deve ser uma data ISO 8601`,
+  IS_OBJECT: (field: string) => `${field} deve ser um objeto`,
 };
 
 const onString = (fn: (value: string) => unknown) =>
-  Transform(({ value }: TransformFnParams): unknown =>
-    typeof value === 'string' ? fn(value) : value,
-  );
+  Transform(({ value }: TransformFnParams): unknown => (typeof value === 'string' ? fn(value) : value));
 
 export const trim = () => onString((v) => v.trim());
 export const trimOrNull = () => onString((v) => v.trim() || null);
 export const digits = () => onString((v) => v.replace(/\D/g, ''));
-export const digitsOrNull = () =>
-  onString((v) => v.replace(/\D/g, '') || null);
-export const upperOrNull = () =>
-  onString((v) => v.trim().toUpperCase() || null);
+export const digitsOrNull = () => onString((v) => v.replace(/\D/g, '') || null);
+export const upperOrNull = () => onString((v) => v.trim().toUpperCase() || null);
 
 export const notUndefined = (_: object, value: unknown) => value !== undefined;
 
@@ -48,35 +39,21 @@ function isDateOnly(value: unknown): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-const isTimeOnly = (value: unknown) =>
-  typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const isTimeOnly = (value: unknown) => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
-function createValidator(
-  name: string,
-  validate: (value: unknown) => boolean,
-  message: (field: string) => string,
-) {
-  return (options?: ValidationOptions) =>
-    (target: object, propertyName: string) =>
-      registerDecorator({
-        name,
-        target: target.constructor,
-        propertyName,
-        options,
-        validator: {
-          validate,
-          defaultMessage: (args: ValidationArguments) => message(args.property),
-        },
-      });
+function createValidator(name: string, validate: (value: unknown) => boolean, message: (field: string) => string) {
+  return (options?: ValidationOptions) => (target: object, propertyName: string) =>
+    registerDecorator({
+      name,
+      target: target.constructor,
+      propertyName,
+      options,
+      validator: {
+        validate,
+        defaultMessage: (args: ValidationArguments) => message(args.property),
+      },
+    });
 }
 
-export const IsDateOnly = createValidator(
-  'isDateOnly',
-  isDateOnly,
-  ValidationMessages.IS_DATE_ONLY,
-);
-export const IsTimeOnly = createValidator(
-  'isTimeOnly',
-  isTimeOnly,
-  ValidationMessages.IS_TIME_ONLY,
-);
+export const IsDateOnly = createValidator('isDateOnly', isDateOnly, ValidationMessages.IS_DATE_ONLY);
+export const IsTimeOnly = createValidator('isTimeOnly', isTimeOnly, ValidationMessages.IS_TIME_ONLY);

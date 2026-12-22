@@ -11,6 +11,7 @@ import { RolesGuard } from './common/guards/roles.guard.js';
 import { validateEnv } from './common/utils/env.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
+import { LicensingModule } from './modules/licensing/licensing.module.js';
 
 @Module({
   imports: [
@@ -18,13 +19,13 @@ import { CustomersModule } from './modules/customers/customers.module.js';
     ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
-    CustomersModule
+    CustomersModule,
+    LicensingModule
   ],
   controllers: [AppController],
   providers: [
     AppService,
     BackupSchedulerService,
-    CustomersModule,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

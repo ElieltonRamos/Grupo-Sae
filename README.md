@@ -92,8 +92,8 @@ Hook `post-commit` (`.git-hooks/post-commit`): quando um commit altera arquivos 
 
 ## Restrições que valem para o projeto todo
 
-1. **Compatibilidade com os apps já instalados.** Eles têm o endereço do servidor de licenças fixo no código e a chave pública RS256 embutida. O contrato das rotas `GET /api/license/:cnpj` e `POST /api/usage-report`, o formato do token e a semântica dos códigos HTTP **não podem mudar** enquanto houver cliente em versão antiga. Contrato completo em `server/README.md`.
-2. **Disponibilidade.** Todos os clientes dependem do servidor de licenças. Os apps toleram queda por um período (`maxOfflineDays`), mas não deve ser hospedado na mesma máquina da homologação.
+1. **Contrato de licenciamento** em `server/README.md`. Sem retrocompatibilidade com o servidor antigo, que continua no ar até todos os clientes migrarem. A URL do servidor fica fixa dentro do ERP, então precisa ser um domínio estável.
+2. **Disponibilidade.** Todos os clientes dependem do servidor de licenças. Os apps toleram queda por um período, mas não deve ser hospedado na mesma máquina da homologação.
 3. **Segredos fora do repositório**: chave privada de assinatura do token, `.env`, senhas.
 4. **Dados de clientes**: nunca logar `licenseKey`, token, senhas nem conteúdo de backup.
 5. **Idioma**: textos de interface, mensagens de erro e logs em português do Brasil. Código e nomes de pastas em inglês.
@@ -104,18 +104,19 @@ Não assumir nenhuma destas; perguntar antes.
 
 - Hospedagem do servidor (VPS, máquina própria, outra) e se o Nest serve o build do `web/` ou se o front fica em host estático separado.
 - Host do admin (rota `/admin` no mesmo domínio ou subdomínio) e domínio da página pública (`gruposae.com.br` já existe).
-- Migração do servidor antigo (Vercel) para o novo: o antigo deve continuar respondendo até os clientes atualizarem, ou o novo assume o mesmo endereço.
 - Grafia da marca: "Grupo Sae" ou "Grupo SAE" (os repositórios atuais usam as duas).
 - Identidade visual da página pública (logo, paleta, tipografia) e conteúdo institucional dos setores (serviços da Sae Consultoria, textos dos produtos).
 - 2FA e rotação de chave de assinatura (`kid`) do token.
 - Desenho do backup (fase 2).
+- Domínio do servidor de licenças, `issuer` do token e `kid` inicial.
+- Quais tabelas entram na métrica de utilização (o seed do ERP deixa `companies`, `users` e `clients` sempre preenchidas).
 
 ## Instruções para agentes de IA
 
 - Ler este arquivo e o README do app em que for trabalhar antes de alterar código.
 - Em caso de dúvida, perguntar. Não presumir regras de negócio, textos institucionais nem valores de configuração.
 - Não inventar conteúdo institucional (serviços, depoimentos, preços, números). Usar placeholder explícito quando faltar texto.
-- Não alterar o contrato de compatibilidade do licenciamento sem pedido explícito.
+- Não alterar o contrato de licenciamento sem pedido explícito.
 - Não adicionar itens listados em "Fora de escopo".
 - Não gerar documentação extra (novos `.md`) sem ser pedido.
 - Respeitar as convenções de cada app (`server/README.md`, `web/README.md`).

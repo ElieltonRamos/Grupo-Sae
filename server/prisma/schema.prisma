@@ -18,23 +18,37 @@ enum Role {
 }
 
 model Customer {
-  id          Int      @id @default(autoincrement())
+  id          Int          @id @default(autoincrement())
   name        String
-  cnpj        String   @unique @db.VarChar(14)
+  cnpj        String       @unique @db.VarChar(14)
   plan        Plan
-  licenseKey  String   @unique @map("license_key")
-  validUntil  DateTime @map("valid_until")
-  graceDays   Int      @default(5) @map("grace_days")
-  active      Boolean  @default(true)
-  isTest      Boolean  @default(false) @map("is_test")
-  contactName String?  @map("contact_name")
-  phone       String?  @db.VarChar(20)
+  licenseKey  String       @unique @map("license_key")
+  validUntil  DateTime     @map("valid_until")
+  graceDays   Int          @default(5) @map("grace_days")
+  active      Boolean      @default(true)
+  isTest      Boolean      @default(false) @map("is_test")
+  contactName String?      @map("contact_name")
+  phone       String?      @db.VarChar(20)
   email       String?
-  notes       String?  @db.Text
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  notes       String?      @db.Text
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+  usageReport UsageReport?
 
   @@map("customers")
+}
+
+model UsageReport {
+  id           Int      @id @default(autoincrement())
+  customerId   Int      @unique @map("customer_id")
+  customer     Customer @relation(fields: [customerId], references: [id])
+  loginAt      DateTime @map("login_at")
+  version      String
+  businessType String   @map("business_type")
+  usage        Json
+  receivedAt   DateTime @map("received_at")
+
+  @@map("usage_reports")
 }
 
 model AdminUser {
