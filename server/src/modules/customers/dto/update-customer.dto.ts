@@ -1,6 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsBoolean,
   IsEmail,
   IsEnum,
   IsInt,
@@ -59,11 +58,6 @@ export class UpdateCustomerDto {
   @Min(0, { message: ValidationMessages.MIN('A tolerância', 0) })
   @Max(365, { message: ValidationMessages.MAX('A tolerância', 365) })
   graceDays?: number;
-
-  @ApiPropertyOptional({ description: 'Cliente de teste/homologação', example: false })
-  @ValidateIf(notUndefined)
-  @IsBoolean({ message: ValidationMessages.IS_BOOLEAN('O campo cliente de teste') })
-  isTest?: boolean;
 
   @ApiPropertyOptional({ description: 'Nome do contato', example: 'Maria', type: String, nullable: true })
   @IsOptional()

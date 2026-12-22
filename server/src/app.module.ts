@@ -12,6 +12,7 @@ import { validateEnv } from './common/utils/env.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { LicensingModule } from './modules/licensing/licensing.module.js';
+import { SystemsModule } from './modules/systems/systems.module.js';
 
 @Module({
   imports: [
@@ -20,7 +21,8 @@ import { LicensingModule } from './modules/licensing/licensing.module.js';
     PrismaModule,
     AuthModule,
     CustomersModule,
-    LicensingModule
+    LicensingModule,
+    SystemsModule
   ],
   controllers: [AppController],
   providers: [

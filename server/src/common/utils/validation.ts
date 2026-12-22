@@ -18,6 +18,7 @@ export const ValidationMessages = {
   EXACT_DIGITS: (field: string, length: number) => `${field} deve ter ${length} dígitos`,
   IS_ISO_DATE: (field: string) => `${field} deve ser uma data ISO 8601`,
   IS_OBJECT: (field: string) => `${field} deve ser um objeto`,
+  SYSTEM_CODE: (field: string) => `${field} deve conter apenas letras minúsculas, números e hífen`,
 };
 
 const onString = (fn: (value: string) => unknown) =>
@@ -30,6 +31,11 @@ export const digitsOrNull = () => onString((v) => v.replace(/\D/g, '') || null);
 export const upperOrNull = () => onString((v) => v.trim().toUpperCase() || null);
 
 export const notUndefined = (_: object, value: unknown) => value !== undefined;
+
+export const lowerTrim = () =>
+  Transform(({ value }: { value: unknown }): unknown =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  );
 
 function isDateOnly(value: unknown): boolean {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {

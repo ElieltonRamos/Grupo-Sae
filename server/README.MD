@@ -1,6 +1,6 @@
 # Server
 
-API do Grupo Sae: licenciamento dos sistemas Blue, resumo de utilização, API do painel admin e (fase 2) backup. Panorama geral em [`../README.md`](../README.md).
+API do Grupo Sae: licenciamento dos sistemas Blue, resumo de utilização, API do painel admin e (etapa 2) backup centralizado. Panorama geral em [`../README.md`](../README.md).
 
 ## Stack
 
@@ -70,7 +70,8 @@ server/
         ├── auth/          # login do admin
         ├── customers/     # CRUD de clientes/licenças (admin), license-status.ts
         ├── licensing/     # rotas dos apps instalados (contrato fixo) + usage-report
-        └── backup/        # fase 2
+        ├── systems/       # cadastro de sistemas (admin)
+        └── backup/        # etapa 2: backup centralizado
 ```
 
 Dentro de cada módulo: `module`, `controller`, `service`, `dto/` (e `entities/` quando existir).
@@ -130,9 +131,11 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 - `200 { licenseToken }` para cliente ativo, inclusive vencido ou em tolerância (o cliente decide pelos claims).
 - `401`: CNPJ inexistente ou chave inválida, com a mesma resposta nos dois casos (não permite descobrir CNPJs).
 - `403`: cliente inativo, só informado quando CNPJ e chave estão corretos.
+- A `licenseKey` identifica o sistema. As regras de 401 e 403 passam a valer para a licença (par cliente + sistema).
 
 **Token (`licenseToken`)**
 - JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `plan` (`basic` | `pro`), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
+- **Em aberto:** se o token passa a ter um claim de sistema, para o app recusar chave de outro sistema. Muda o contrato.
 - O cliente verifica com a chave pública embutida, escolhida pelo `kid` (aceita mais de uma). Bloqueia se `agora < iat` (relógio voltado).
 - Estados no cliente, com a mesma regra online e offline: `active`, `expiring` (até 3 dias), `grace`, `blocked`.
 - Calculado em `modules/customers/license-status.ts` (`getLicenseStatus`, `getBlockAt`), reaproveitado pelo licenciamento.
@@ -142,7 +145,7 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 **`POST /api/usage-report`** (`@Public`)
 - Body: `cnpj`, `licenseKey`, `loginAt` (ISO 8601), `version`, `businessType`, `usage` (objeto `{ nomeDaTabela: number }`, quantidade de registros — inteiro ≥ 0; 0 = não utilizada).
 - Autentica por `cnpj` + `licenseKey` (inválido: `401`). **Aceita também clientes inativos**, para saber quem está tentando voltar.
-- Guarda só o último envio por cliente (upsert), com `receivedAt` do servidor.
+- Guarda só o último envio **por licença** (upsert), com `receivedAt` do servidor.
 - A métrica de utilização (proporção de tabelas com registros) é calculada na leitura, a partir do `usage` bruto.
 - O cliente nunca depende da resposta (timeout de 5 s). `5xx` só em falha real do servidor.
 
@@ -152,45 +155,71 @@ Derivado do painel atual ("Gestão de Licenças") e do `usage-report`. **A fonte
 
 | Entidade | Campos principais |
 |---|---|
-| `Customer` | `id`, `name`, `cnpj` (único, 14 dígitos), `plan` (`basic` \| `pro`), `licenseKey` (único, gerada pelo servidor), `validUntil`, `graceDays` (padrão 5), `active`, `isTest`, `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
-| `UsageReport` | `customerId` (único), `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt` |
+| `Customer` | `id`, `name`, `cnpj` (único, 14 dígitos), `contactName?`, `phone?`, `email?`, `notes?`, `isTest`, timestamps |
+| `System` | `id`, `code` (único, minúsculo, imutável), `name`, `active`, timestamps |
+| `License` | `id`, `customerId`, `systemId` (único composto com `customerId`), `licenseKey` (única), `plan` (`basic` \| `pro`), `validUntil`, `graceDays` (padrão 5), `active`, timestamps |
+| `UsageReport` | `id`, `licenseId` (único), `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt` |
 | `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
 
 Observações:
 - `licenseKey` no formato `XXXXX-XXXXX-XXXXX-XXXXX`, sempre gerada pelo servidor e recuperável (botão "Copiar chave"). Nenhum DTO aceita `licenseKey`.
 - `validUntil` guarda o instante do fim do dia em `America/Sao_Paulo` (UTC-3 fixo). As respostas da API trazem `AAAA-MM-DD`.
 - CNPJ guardado só com dígitos, validado só pelo tamanho (14), e formatado na resposta.
-- `isTest` é só uma marcação visual: existe uma única licença de homologação e ela não tem comportamento especial.
+- **Em aberto:** `isTest` fica no cliente ou na licença?
+- Cada cliente tem pelo menos uma licença. No máximo uma licença por par cliente + sistema.
+- Renovar, inativar e reativar agem sobre a licença.
+- Situação calculada, filtros e cards de resumo passam a se basear nas licenças.
 
-## API do admin (`/api/auth` e `/api/customers`)
+## API do admin (`/api/auth`, `/api/customers`, `/api/systems`)
 
 Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do licenciamento.
 
 - `auth`: `POST /api/auth/login` (`@Public`) com `email` e `password`; retorna `accessToken`.
+- `systems`:
+  - `GET /api/systems`: listar (paginação, busca por code/name, filtro active).
+  - `POST /api/systems`: criar (`code`, `name`; `code` único, minúsculo, imutável).
+  - `PATCH /api/systems/:id`: editar (`name`, `active`). Sem exclusão; apenas inativar.
 - `customers`:
   - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `status`, `plan`, `isTest`, `expiresInDays`, `sortBy` (`name`, `validUntil`, `createdAt`, `plan`) e `order`. Filtra e ordena em memória, porque a situação depende de três campos por linha.
   - `GET /api/customers/summary`, `GET /api/customers/:id`, `POST /api/customers`, `PATCH /api/customers/:id`.
-  - `POST /api/customers/:id/renew`: mesmo dia do mês seguinte, sempre a partir do vencimento atual (dia inexistente vira o último dia do mês). Há um único botão de renovação, +1 mês.
-  - `POST /api/customers/:id/inactivate` e `/reactivate`. Sem exclusão definitiva.
-- Resumo para os cards: total, ativos (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive`.
-- Utilização por cliente: último uso, versão, tipo de negócio e tabelas com registros do último `usage-report` (endpoint pendente).
+  - **Em aberto:** rotas do admin para as licenças (criar, editar, renovar, inativar/reativar por licença).
+  - Cliente: gerenciar as licenças (uma por sistema), com mínimo de uma.
+  - `POST /api/customers/:id/licenses/renew`: mesmo dia do mês seguinte, sempre a partir do vencimento atual (dia inexistente vira o último dia do mês). Há um único botão de renovação, +1 mês.
+  - `POST /api/customers/:id/licenses/inactivate` e `/reactivate`. Sem exclusão definitiva.
+- Resumo para os cards: total, ativos (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive` — **baseados nas licenças**.
+- Utilização por cliente: último uso, versão, tipo de negócio e tabelas com registros do último `usage-report` por licença.
+- Lista de clientes: mostrar os sistemas e a situação de cada licença.
 
 ### Situação calculada da licença
 
-Calculada no servidor (`modules/customers/license-status.ts`) a partir de `active`, `validUntil` e `graceDays`: `inactive`, `active`, `expiring` (vence em até 7 dias), `grace` (vencida, dentro dos `graceDays`) e `blocked`. `daysRemaining` traz os dias de calendário até o vencimento (`active`/`expiring`) ou até o bloqueio (`grace`); 0 é o último dia. O resumo dos cards traz `total`, `active` (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive`.
+Calculada no servidor (`modules/customers/license-status.ts`) a partir de `active`, `validUntil` e `graceDays`: `inactive`, `active`, `expiring` (vence em até 7 dias), `grace` (vencida, dentro dos `graceDays`) e `blocked`. `daysRemaining` traz os dias de calendário até o vencimento (`active`/`expiring`) ou até o bloqueio (`grace`); 0 é o último dia. O resumo dos cards traz `total`, `active` (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive` — **agora baseados nas licenças**.
 
 ## Segurança do admin
 
 Senha com bcrypt (`bcryptjs`). JWT enviado em `Authorization: Bearer`, com expiração de 1 dia. Payload: `sub`, `email`, `role`. Login limitado a 5 tentativas por minuto (`@nestjs/throttler`, apenas nessa rota). Mensagem única para usuário inexistente, inativo ou senha inválida. 2FA (TOTP) em aberto.
 
-## Backup centralizado (fase 2)
+## Backup centralizado (etapa 2)
 
-Sem desenho fechado. Direção discutida, **não implementar sem confirmação**:
+Substitui a seção anterior "Backup centralizado (fase 2)". Nesta etapa, somente o `server/`. O módulo de envio ainda não existe no ERP.
 
-- Módulo e rotas separados do licenciamento. Falha de backup nunca afeta a validação de licença.
-- Dump compactado e criptografado no cliente, enviado depois de autorização do servidor de licenças (token curto), para a máquina própria via túnel Cloudflare.
-- Retenção dos últimos N por cliente, segunda cópia fora da máquina, restore testado antes de ampliar.
+- `POST /api/backups`, `multipart/form-data`: `cnpj`, `licenseKey` e arquivo. O sistema é obtido pela licença.
+- Upload direto na API NestJS, pelo túnel Cloudflare. Disco de máquina própria.
+- Aceita apenas licença com `active = true`.
+- Somente o SQL do banco (`.sql.gz.enc`), máximo 10 MB. XML é responsabilidade do cliente.
+- Nome: `<nome-do-cliente>_<system>_AAAA-MM-DD.sql.gz.enc`, separado por cliente e sistema.
+- Retém 3 por licença; segundo envio no mesmo dia substitui o anterior.
+- Criptografia no app: compacta, cifra com AES-256-GCM e cifra a chave AES com RSA pública. A chave privada fica fora do servidor.
+- **Em aberto:** formato interno do arquivo cifrado.
+- Download somente por admin; restauração manual. Sem segunda cópia.
+- Sugestão para o app (ainda não implementada): job diário no backend, com nova tentativa em caso de falha, sem travar o sistema.
+- Falha de backup nunca afeta a validação de licença.
 - Os dumps contêm dados sensíveis (hashes de senha, `certificatePassword`, XMLs fiscais, dados de clientes finais): LGPD.
+
+## Páginas de venda (etapa 3, em avaliação)
+
+- Ideia: gerar uma página por sistema a partir do cadastro, em `/tecnologia/:produto`, substituindo a lista fixa de `products.ts`.
+- Não inventar texto institucional.
+- **Em aberto:** campos e renderização das páginas de venda (prerender no build ou SSR).
 
 ## Pontos de atenção
 
@@ -199,3 +228,14 @@ Sem desenho fechado. Direção discutida, **não implementar sem confirmação**
 3. Datas do token: `validUntil` e `blockAt` em milissegundos, `iat` em segundos.
 4. Testes: ainda inexistentes. Cobrir primeiro o módulo `licensing` (geração e claims do token, códigos HTTP) e `license-status.ts` (fronteiras do dia, tolerância).
 5. Hospedagem ainda não definida (ver README da raiz). Em ambientes serverless, jobs agendados e disco persistente não funcionam.
+
+## Decisões em aberto
+
+Não assumir nenhuma destas; perguntar antes.
+
+- É permitido cadastrar um sistema sem nenhum cliente vinculado?
+- O token passa a ter um claim de sistema, para o app recusar chave de outro sistema? Muda o contrato.
+- `isTest` fica no cliente ou na licença?
+- Rotas do admin para as licenças.
+- Formato interno do arquivo cifrado.
+- Campos e renderização das páginas de venda (prerender no build ou SSR).

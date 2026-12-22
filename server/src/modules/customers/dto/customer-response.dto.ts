@@ -41,9 +41,6 @@ export class CustomerResponseDto {
   @ApiProperty({ example: true })
   active: boolean;
 
-  @ApiProperty({ example: false })
-  isTest: boolean;
-
   @ApiProperty({ type: String, nullable: true, example: 'Maria' })
   contactName: string | null;
 
@@ -75,7 +72,6 @@ export class CustomerResponseDto {
     this.status = status;
     this.daysRemaining = daysRemaining;
     this.active = customer.active;
-    this.isTest = customer.isTest;
     this.contactName = customer.contactName;
     this.phone = customer.phone;
     this.email = customer.email;

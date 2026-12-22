@@ -27,7 +27,6 @@ export class CustomersService {
     const where: Prisma.CustomerWhereInput = {};
 
     if (query.plan) where.plan = query.plan;
-    if (query.isTest !== undefined) where.isTest = query.isTest;
 
     if (query.search) {
       const digits = query.search.replace(/\D/g, '');
@@ -134,7 +133,6 @@ export class CustomersService {
           licenseKey: generateLicenseKey(),
           validUntil: endOfDay(dto.validUntil),
           graceDays: dto.graceDays,
-          isTest: dto.isTest,
           contactName: dto.contactName,
           phone: dto.phone,
           email: dto.email,
@@ -158,7 +156,6 @@ export class CustomersService {
         cnpj: dto.cnpj,
         plan: dto.plan,
         graceDays: dto.graceDays,
-        isTest: dto.isTest,
         contactName: dto.contactName,
         phone: dto.phone,
         email: dto.email,

@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { trim, ValidationMessages } from '../../../common/utils/validation.js';
 import { LICENSE_STATUSES, type LicenseStatus } from '../license-status.js';
@@ -26,12 +26,6 @@ export class ListCustomersQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(Plan, { message: ValidationMessages.IS_ENUM('O plano', Object.values(Plan)) })
   plan?: Plan;
-
-  @ApiPropertyOptional({ description: 'Somente clientes de teste (true) ou sem teste (false)', example: false })
-  @IsOptional()
-  @Transform(({ value }: { value: unknown }): unknown => (value === 'true' ? true : value === 'false' ? false : value))
-  @IsBoolean({ message: ValidationMessages.IS_BOOLEAN('O filtro de teste') })
-  isTest?: boolean;
 
   @ApiPropertyOptional({
     description: 'Licenças ainda válidas que vencem em até N dias',

@@ -26,7 +26,6 @@ model Customer {
   validUntil  DateTime     @map("valid_until")
   graceDays   Int          @default(5) @map("grace_days")
   active      Boolean      @default(true)
-  isTest      Boolean      @default(false) @map("is_test")
   contactName String?      @map("contact_name")
   phone       String?      @db.VarChar(20)
   email       String?
@@ -49,6 +48,17 @@ model UsageReport {
   receivedAt   DateTime @map("received_at")
 
   @@map("usage_reports")
+}
+
+model System {
+  id        Int      @id @default(autoincrement())
+  code      String   @unique @db.VarChar(50)
+  name      String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("systems")
 }
 
 model AdminUser {

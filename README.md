@@ -43,9 +43,12 @@ Grupo-Sae/
 
 **Página pública** (prerenderizada, com SEO): apresentação do Grupo Sae, dos dois setores e dos produtos.
 
-**Admin** (login, fora do índice dos buscadores): gestão dos clientes e licenças, com
+**Admin** (login, fora do índice dos buscadores): gestão de sistemas, clientes e licenças, com
 
 - busca, filtros e ordenação;
+- cadastro de sistemas (listar, criar, editar, inativar);
+- cliente: gerenciar as licenças (uma por sistema), com mínimo de uma;
+- lista de clientes: mostrar os sistemas e a situação de cada licença;
 - situação calculada da licença (ativa, vence em breve, vencida em tolerância, bloqueada, inativa);
 - cards de resumo no topo;
 - renovação rápida (+1 mês);
@@ -56,7 +59,9 @@ Grupo-Sae/
 
 **Licenciamento**: rotas consumidas pelos apps Blue já instalados nos clientes.
 
-**Backup centralizado** (fase 2, ainda sem desenho fechado): objetivo é reduzir risco para os clientes, não cobrar por isso.
+**Backup centralizado** (etapa 2): recebimento de backup criptografado dos clientes, armazenado em disco próprio. Somente o `server/` nesta etapa; o módulo de envio ainda não existe no ERP.
+
+**Páginas de venda** (etapa 3, em avaliação): gerar uma página por sistema a partir do cadastro, em `/tecnologia/:produto`, substituindo a lista fixa de `products.ts`.
 
 ### Fora de escopo (decidido)
 
@@ -107,9 +112,14 @@ Não assumir nenhuma destas; perguntar antes.
 - Grafia da marca: "Grupo Sae" ou "Grupo SAE" (os repositórios atuais usam as duas).
 - Identidade visual da página pública (logo, paleta, tipografia) e conteúdo institucional dos setores (serviços da Sae Consultoria, textos dos produtos).
 - 2FA e rotação de chave de assinatura (`kid`) do token.
-- Desenho do backup (fase 2).
 - Domínio do servidor de licenças.
 - Quais tabelas entram na métrica de utilização (o seed do ERP deixa `companies`, `users` e `clients` sempre preenchidas).
+- É permitido cadastrar um sistema sem nenhum cliente vinculado?
+- O token passa a ter um claim de sistema, para o app recusar chave de outro sistema? Muda o contrato.
+- `isTest` fica no cliente ou na licença?
+- Rotas do admin para as licenças.
+- Formato interno do arquivo cifrado.
+- Campos e renderização das páginas de venda (prerender no build ou SSR).
 
 ## Instruções para agentes de IA
 
