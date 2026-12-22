@@ -51,11 +51,10 @@ Grupo-Sae/
 - lista de clientes: mostrar os sistemas e a situação de cada licença;
 - situação calculada da licença (ativa, vence em breve, vencida em tolerância, bloqueada, inativa);
 - cards de resumo no topo;
-- renovação rápida (+1 mês);
-- inativar em vez de excluir;
-- marcação de cliente de teste;
+- renovação rápida (+1 mês) — por licença;
+- inativar em vez de excluir — por licença;
 - contato e observações por cliente;
-- resumo de utilização (último uso, versão instalada, tipo de negócio).
+- resumo de utilização (último uso, versão instalada, tipo de negócio) — por licença.
 
 **Licenciamento**: rotas consumidas pelos apps Blue já instalados nos clientes.
 
@@ -114,10 +113,6 @@ Não assumir nenhuma destas; perguntar antes.
 - 2FA e rotação de chave de assinatura (`kid`) do token.
 - Domínio do servidor de licenças.
 - Quais tabelas entram na métrica de utilização (o seed do ERP deixa `companies`, `users` e `clients` sempre preenchidas).
-- É permitido cadastrar um sistema sem nenhum cliente vinculado?
-- O token passa a ter um claim de sistema, para o app recusar chave de outro sistema? Muda o contrato.
-- `isTest` fica no cliente ou na licença?
-- Rotas do admin para as licenças.
 - Formato interno do arquivo cifrado.
 - Campos e renderização das páginas de venda (prerender no build ou SSR).
 

@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { validateEnv } from './common/utils/env.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { BackupModule } from './modules/backup/backup.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { LicensingModule } from './modules/licensing/licensing.module.js';
 import { SystemsModule } from './modules/systems/systems.module.js';
@@ -20,6 +21,7 @@ import { SystemsModule } from './modules/systems/systems.module.js';
     ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
+    BackupModule,
     CustomersModule,
     LicensingModule,
     SystemsModule

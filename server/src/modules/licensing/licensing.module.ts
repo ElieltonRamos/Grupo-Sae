@@ -8,5 +8,6 @@ import { LicensingService } from './licensing.service.js';
   imports: [JwtModule.register({}), ThrottlerModule.forRoot([{ ttl: 60_000, limit: 60 }])],
   controllers: [LicensingController],
   providers: [LicensingService],
+  exports: [LicensingService],
 })
 export class LicensingModule {}

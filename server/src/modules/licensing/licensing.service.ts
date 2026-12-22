@@ -102,7 +102,7 @@ export class LicensingService {
   }
 
   /** CNPJ inexistente e chave errada têm a mesma resposta e o mesmo custo de comparação. */
-  private async authenticate(dto: LicenseRequestDto) {
+  async authenticate(dto: LicenseRequestDto) {
     const customer = await this.prisma.client.customer.findUnique({
       where: { cnpj: dto.cnpj },
       include: { licenses: { include: { system: true } } },

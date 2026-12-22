@@ -120,7 +120,7 @@ Dentro de cada módulo: `module`, `controller`, `service`, `dto/` (e `entities/`
 Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até todos os clientes migrarem; os dois não compartilham dados. Não há migração: os clientes são cadastrados de novo no painel, com chave nova. Este contrato vale para a versão do ERP que usa este servidor.
 
 **Regras**
-- Cliente inativo é bloqueado na hora, sem tolerância (efetivo quando o app consulta o servidor).
+- Licença inativa é bloqueada na hora, sem tolerância (efetivo quando o app consulta o servidor).
 - Pode ficar offline até a licença vencer. Depois do vencimento há tolerância de `graceDays` dias; passado esse prazo, bloqueia.
 - O cliente avisa 3 dias antes do vencimento e avisa depois de vencida.
 - Só `401` e `403` são rejeição explícita: o cliente limpa o token e bloqueia.
@@ -128,14 +128,14 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 
 **`POST /api/license`** (`@Public`)
 - Body: `{ cnpj, licenseKey }`, com `cnpj` só dígitos. A chave vai no body, nunca na URL.
-- `200 { licenseToken }` para cliente ativo, inclusive vencido ou em tolerância (o cliente decide pelos claims).
+- `200 { licenseToken }` para licença ativa, inclusive vencida ou em tolerância (o cliente decide pelos claims).
 - `401`: CNPJ inexistente ou chave inválida, com a mesma resposta nos dois casos (não permite descobrir CNPJs).
-- `403`: cliente inativo, só informado quando CNPJ e chave estão corretos.
+- `403`: licença inativa, só informado quando CNPJ e chave estão corretos.
 - A `licenseKey` identifica o sistema. As regras de 401 e 403 passam a valer para a licença (par cliente + sistema).
 
 **Token (`licenseToken`)**
-- JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `plan` (`basic` | `pro`), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
-- **Em aberto:** se o token passa a ter um claim de sistema, para o app recusar chave de outro sistema. Muda o contrato.
+- JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `system` (code do sistema), `plan` (`basic` | `pro`), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
+- O ERP deve validar o claim `system` para recusar chave de outro sistema.
 - O cliente verifica com a chave pública embutida, escolhida pelo `kid` (aceita mais de uma). Bloqueia se `agora < iat` (relógio voltado).
 - Estados no cliente, com a mesma regra online e offline: `active`, `expiring` (até 3 dias), `grace`, `blocked`.
 - Calculado em `modules/customers/license-status.ts` (`getLicenseStatus`, `getBlockAt`), reaproveitado pelo licenciamento.
@@ -144,7 +144,7 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 
 **`POST /api/usage-report`** (`@Public`)
 - Body: `cnpj`, `licenseKey`, `loginAt` (ISO 8601), `version`, `businessType`, `usage` (objeto `{ nomeDaTabela: number }`, quantidade de registros — inteiro ≥ 0; 0 = não utilizada).
-- Autentica por `cnpj` + `licenseKey` (inválido: `401`). **Aceita também clientes inativos**, para saber quem está tentando voltar.
+- Autentica por `cnpj` + `licenseKey` (inválido: `401`). **Aceita também licenças inativas**, para saber quem está tentando voltar.
 - Guarda só o último envio **por licença** (upsert), com `receivedAt` do servidor.
 - A métrica de utilização (proporção de tabelas com registros) é calculada na leitura, a partir do `usage` bruto.
 - O cliente nunca depende da resposta (timeout de 5 s). `5xx` só em falha real do servidor.
@@ -155,8 +155,8 @@ Derivado do painel atual ("Gestão de Licenças") e do `usage-report`. **A fonte
 
 | Entidade | Campos principais |
 |---|---|
-| `Customer` | `id`, `name`, `cnpj` (único, 14 dígitos), `contactName?`, `phone?`, `email?`, `notes?`, `isTest`, timestamps |
-| `System` | `id`, `code` (único, minúsculo, imutável), `name`, `active`, timestamps |
+| `Customer` | `id`, `name`, `cnpj` (único, 14 dígitos), `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
+| `System` | `id`, `code` (único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50), `name`, `active`, timestamps |
 | `License` | `id`, `customerId`, `systemId` (único composto com `customerId`), `licenseKey` (única), `plan` (`basic` \| `pro`), `validUntil`, `graceDays` (padrão 5), `active`, timestamps |
 | `UsageReport` | `id`, `licenseId` (único), `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt` |
 | `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
@@ -165,30 +165,33 @@ Observações:
 - `licenseKey` no formato `XXXXX-XXXXX-XXXXX-XXXXX`, sempre gerada pelo servidor e recuperável (botão "Copiar chave"). Nenhum DTO aceita `licenseKey`.
 - `validUntil` guarda o instante do fim do dia em `America/Sao_Paulo` (UTC-3 fixo). As respostas da API trazem `AAAA-MM-DD`.
 - CNPJ guardado só com dígitos, validado só pelo tamanho (14), e formatado na resposta.
-- **Em aberto:** `isTest` fica no cliente ou na licença?
 - Cada cliente tem pelo menos uma licença. No máximo uma licença por par cliente + sistema.
 - Renovar, inativar e reativar agem sobre a licença.
 - Situação calculada, filtros e cards de resumo passam a se basear nas licenças.
 
-## API do admin (`/api/auth`, `/api/customers`, `/api/systems`)
+## API do admin (`/api/auth`, `/api/customers`, `/api/systems`, `/api/licenses`)
 
 Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do licenciamento.
 
 - `auth`: `POST /api/auth/login` (`@Public`) com `email` e `password`; retorna `accessToken`.
 - `systems`:
   - `GET /api/systems`: listar (paginação, busca por code/name, filtro active).
-  - `POST /api/systems`: criar (`code`, `name`; `code` único, minúsculo, imutável).
+  - `POST /api/systems`: criar (`code`, `name`; `code` único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50).
   - `PATCH /api/systems/:id`: editar (`name`, `active`). Sem exclusão; apenas inativar.
 - `customers`:
-  - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `status`, `plan`, `isTest`, `expiresInDays`, `sortBy` (`name`, `validUntil`, `createdAt`, `plan`) e `order`. Filtra e ordena em memória, porque a situação depende de três campos por linha.
+  - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `systemId`, `status`, `plan`, `expiresInDays`, `sortBy` (`name`, `validUntil` — vencimento mais próximo entre as ativas —, `createdAt`) e `order`. Filtros atendidos pela mesma licença.
   - `GET /api/customers/summary`, `GET /api/customers/:id`, `POST /api/customers`, `PATCH /api/customers/:id`.
-  - **Em aberto:** rotas do admin para as licenças (criar, editar, renovar, inativar/reativar por licença).
-  - Cliente: gerenciar as licenças (uma por sistema), com mínimo de uma.
-  - `POST /api/customers/:id/licenses/renew`: mesmo dia do mês seguinte, sempre a partir do vencimento atual (dia inexistente vira o último dia do mês). Há um único botão de renovação, +1 mês.
-  - `POST /api/customers/:id/licenses/inactivate` e `/reactivate`. Sem exclusão definitiva.
-- Resumo para os cards: total, ativos (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive` — **baseados nas licenças**.
-- Utilização por cliente: último uso, versão, tipo de negócio e tabelas com registros do último `usage-report` por licença.
+  - `POST /api/customers` recebe `licenses[]` (mínimo 1, uma por sistema). `PATCH` altera apenas dados do cliente.
+  - `POST /api/customers/:id/licenses`: adicionar licença ao cliente.
+- `licenses`:
+  - `PATCH /api/licenses/:id`: editar (`plan`, `validUntil`, `graceDays`).
+  - `POST /api/licenses/:id/renew`: mesmo dia do mês seguinte, a partir do vencimento atual.
+  - `POST /api/licenses/:id/inactivate` e `/reactivate`. Sem exclusão definitiva.
+  - `GET /api/licenses/:id/usage`: utilização da licença (último envio).
+- Resumo para os cards: total, ativos (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive` — **contam licenças**.
+- Utilização por licença: último uso, versão, tipo de negócio e tabelas com registros do último `usage-report`.
 - Lista de clientes: mostrar os sistemas e a situação de cada licença.
+- Sistema inativo: não aceita novas licenças e não bloqueia as existentes.
 
 ### Situação calculada da licença
 
@@ -233,9 +236,5 @@ Substitui a seção anterior "Backup centralizado (fase 2)". Nesta etapa, soment
 
 Não assumir nenhuma destas; perguntar antes.
 
-- É permitido cadastrar um sistema sem nenhum cliente vinculado?
-- O token passa a ter um claim de sistema, para o app recusar chave de outro sistema? Muda o contrato.
-- `isTest` fica no cliente ou na licença?
-- Rotas do admin para as licenças.
 - Formato interno do arquivo cifrado.
 - Campos e renderização das páginas de venda (prerender no build ou SSR).

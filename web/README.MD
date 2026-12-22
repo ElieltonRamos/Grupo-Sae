@@ -86,12 +86,12 @@ Telas previstas (ver escopo no README da raiz):
 
 - **Login.**
 - **Sistemas** (`admin/features/systems/`): listar, criar, editar e inativar. `code` só é definido na criação. Estrutura `admin/features/systems/{components,pages,services,types}`.
-- **Lista de clientes**: busca por nome/CNPJ; filtros por status, plano, "vence em N dias" e teste; ordenação por coluna; indicador visual da situação calculada (ativa, vence em breve, vencida em tolerância, bloqueada, inativa); botão de copiar chave; ações: editar, renovar (+1 mês), inativar/reativar.
+- **Lista de clientes**: busca por nome/CNPJ; filtros por status, plano, sistema e "vence em N dias"; ordenação por coluna; indicador visual da situação calculada (ativa, vence em breve, vencida em tolerância, bloqueada, inativa); botão de copiar chave; ações: editar cliente, adicionar licença.
 - **Cliente**: gerenciar as licenças (uma por sistema), com mínimo de uma.
 - **Lista de clientes**: mostrar os sistemas e a situação de cada licença.
 - **Cards de resumo** no topo: total, ativos, vencendo em até 7 dias, vencidos, inativos — **baseados nas licenças**.
-- **Formulário de cliente**: dados do cliente (nome, CNPJ, contato, observações) e suas licenças (sistema, plano, validade, status), marcação de teste, contato e observações.
-- **Utilização por cliente**: último uso, versão instalada, tipo de negócio e tabelas com registros no último envio por licença.
+- **Formulário de cliente**: dados do cliente (nome, CNPJ, contato, observações) e suas licenças (sistema, plano, validade, status), contato e observações.
+- **Licença**: renovar (+1 mês), inativar/reativar, utilização (último uso, versão instalada, tipo de negócio e tabelas com registros no último envio).
 
 Excluir definitivamente deve ser difícil de acionar (escondido, com confirmação). Padrão do botão principal é **inativar**.
 
@@ -122,7 +122,4 @@ Perguntar antes de assumir:
 - Conteúdo de cada setor e de cada produto.
 - `sitemap.xml` depende do domínio da página pública (ainda não definido). `robots.txt` já existe com `Disallow: /admin`.
 - O `/admin` ainda não tem `authGuard` nem o `authInterceptor`; entram junto com o login.
-- É permitido cadastrar um sistema sem nenhum cliente vinculado?
-- `isTest` fica no cliente ou na licença?
-- Rotas do admin para as licenças.
 - Campos e renderização das páginas de venda (prerender no build ou SSR).
