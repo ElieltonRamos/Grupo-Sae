@@ -2,6 +2,14 @@ import { ApiProperty } from '@nestjs/swagger';
 import { getUsageMetric } from '../usage-metric.js';
 import { UsageReport } from '../../../../generated/prisma/client.js';
 
+export class UsedTableDto {
+  @ApiProperty({ description: 'Nome da tabela', example: 'sales' })
+  table: string;
+
+  @ApiProperty({ description: 'Quantidade de registros', example: 1520 })
+  rows: number;
+}
+
 export class CustomerUsageResponseDto {
   @ApiProperty({ description: 'Último login informado', example: '2026-12-21T13:00:00.000Z' })
   loginAt: Date;
@@ -24,14 +32,14 @@ export class CustomerUsageResponseDto {
   @ApiProperty({ description: 'Percentual de utilização', example: 60, minimum: 0, maximum: 100 })
   percentage: number;
 
-  @ApiProperty({ description: 'Nomes das tabelas com registros', type: [String], example: ['orders'] })
-  usedTables: string[];
+  @ApiProperty({ description: 'Tabelas com registros', type: [UsedTableDto] })
+  usedTables: UsedTableDto[];
 
   @ApiProperty({ description: 'Nomes das tabelas sem registros', type: [String], example: ['invoices'] })
   unusedTables: string[];
 
   constructor(report: UsageReport) {
-    const metric = getUsageMetric(report.usage as Record<string, boolean>);
+    const metric = getUsageMetric(report.usage as Record<string, number>);
 
     this.loginAt = report.loginAt;
     this.receivedAt = report.receivedAt;

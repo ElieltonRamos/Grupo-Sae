@@ -1,6 +1,6 @@
 import { createPrivateKey } from 'crypto';
 
-const REQUIRED = ['PORT', 'ENVIRONMENT', 'DATABASE_URL', 'LICENSE_PRIVATE_KEY', 'LICENSE_KEY_ID'] as const;
+const REQUIRED = ['PORT', 'ENVIRONMENT', 'DATABASE_URL', 'CORS_ORIGIN', 'LICENSE_PRIVATE_KEY', 'LICENSE_KEY_ID'] as const;
 
 export function validateEnv(env: Record<string, unknown>) {
   const missing = REQUIRED.filter((key) => !env[key]);

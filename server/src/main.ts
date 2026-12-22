@@ -10,6 +10,8 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
+  app.enableCors({ origin: config.getOrThrow<string>('CORS_ORIGIN') });
+
   logStartup(version);
 
   app.setGlobalPrefix('api');

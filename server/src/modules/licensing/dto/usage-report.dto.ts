@@ -23,11 +23,11 @@ export class UsageReportDto extends LicenseRequestDto {
   businessType: string;
 
   @ApiProperty({
-    description: 'Tabelas do ERP: true quando a tabela tem registros',
-    example: { sales: true, products: true, vehicles: false },
+    description: 'Tabelas do ERP: quantidade de registros (inteiro ≥ 0; 0 = não utilizada)',
+    example: { sales: 1520, products: 87, vehicles: 0 },
     type: 'object',
-    additionalProperties: { type: 'boolean' },
+    additionalProperties: { type: 'integer', minimum: 0 },
   })
   @IsObject({ message: ValidationMessages.IS_OBJECT('O resumo de uso') })
-  usage: Record<string, boolean>;
+  usage: Record<string, number>;
 }

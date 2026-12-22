@@ -114,7 +114,7 @@ export class LicensingService {
     return customer;
   }
 
-  private isValidUsage(usage: unknown): usage is Record<string, boolean> {
+  private isValidUsage(usage: unknown): usage is Record<string, number> {
     if (typeof usage !== 'object' || usage === null || Array.isArray(usage)) return false;
 
     const entries = Object.entries(usage);
@@ -122,7 +122,11 @@ export class LicensingService {
     return (
       entries.length <= MAX_USAGE_TABLES &&
       entries.every(
-        ([table, hasRows]) => table.length > 0 && table.length <= MAX_TABLE_NAME_LENGTH && typeof hasRows === 'boolean',
+        ([table, rows]) =>
+          table.length > 0 &&
+          table.length <= MAX_TABLE_NAME_LENGTH &&
+          Number.isSafeInteger(rows) &&
+          (rows as number) >= 0,
       )
     );
   }

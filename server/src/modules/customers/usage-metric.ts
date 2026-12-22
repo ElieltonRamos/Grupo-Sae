@@ -1,13 +1,13 @@
 const IGNORED_TABLES = new Set(['companies', 'users', 'clients']);
 
-export function getUsageMetric(usage: Record<string, boolean>) {
+export function getUsageMetric(usage: Record<string, number>) {
   const entries = Object.entries(usage);
   const usedTables = entries
-    .filter(([, hasRows]) => hasRows)
-    .map(([table]) => table)
-    .sort();
+    .filter(([, rows]) => rows > 0)
+    .map(([table, rows]) => ({ table, rows }))
+    .sort((a, b) => a.table.localeCompare(b.table));
   const unusedTables = entries
-    .filter(([, hasRows]) => !hasRows)
+    .filter(([, rows]) => rows === 0)
     .map(([table]) => table)
     .sort();
   const total = entries.length;

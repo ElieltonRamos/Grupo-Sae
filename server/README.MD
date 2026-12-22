@@ -140,7 +140,7 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 **Chaves:** par RS256 novo (não reutilizar o do servidor antigo). Chave privada somente no ambiente do servidor, nunca no repositório.
 
 **`POST /api/usage-report`** (`@Public`)
-- Body: `cnpj`, `licenseKey`, `loginAt` (ISO 8601), `version`, `businessType`, `usage` (objeto `{ nomeDaTabela: boolean }`, `true` = a tabela tem registros).
+- Body: `cnpj`, `licenseKey`, `loginAt` (ISO 8601), `version`, `businessType`, `usage` (objeto `{ nomeDaTabela: number }`, quantidade de registros — inteiro ≥ 0; 0 = não utilizada).
 - Autentica por `cnpj` + `licenseKey` (inválido: `401`). **Aceita também clientes inativos**, para saber quem está tentando voltar.
 - Guarda só o último envio por cliente (upsert), com `receivedAt` do servidor.
 - A métrica de utilização (proporção de tabelas com registros) é calculada na leitura, a partir do `usage` bruto.
