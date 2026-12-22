@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { validateEnv } from './common/utils/env.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CustomersModule } from './modules/customers/customers.module.js';
 
 @Module({
   imports: [
@@ -17,11 +18,13 @@ import { AuthModule } from './modules/auth/auth.module.js';
     ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
+    CustomersModule
   ],
   controllers: [AppController],
   providers: [
     AppService,
     BackupSchedulerService,
+    CustomersModule,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

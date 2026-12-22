@@ -22,6 +22,7 @@ export const ValidationMessages = {
     `${field} deve ter no máximo ${max} caracteres`,
   IS_DATE_ONLY: (field: string) => `${field} deve estar no formato AAAA-MM-DD`,
   IS_TIME_ONLY: (field: string) => `${field} deve estar no formato HH:mm`,
+  EXACT_DIGITS: (field: string, length: number) => `${field} deve ter ${length} dígitos`,
 };
 
 const onString = (fn: (value: string) => unknown) =>

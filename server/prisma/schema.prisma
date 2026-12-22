@@ -18,21 +18,21 @@ enum Role {
 }
 
 model Customer {
-  id             Int      @id @default(autoincrement())
-  name           String
-  cnpj           String   @unique @db.VarChar(14)
-  plan           Plan
-  licenseKey     String   @map("license_key")
-  validUntil     DateTime @map("valid_until")
-  maxOfflineDays Int      @map("max_offline_days")
-  active         Boolean  @default(true)
-  isTest         Boolean  @default(false) @map("is_test")
-  contactName    String?  @map("contact_name")
-  phone          String?
-  email          String?
-  notes          String?  @db.Text
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  id          Int      @id @default(autoincrement())
+  name        String
+  cnpj        String   @unique @db.VarChar(14)
+  plan        Plan
+  licenseKey  String   @unique @map("license_key")
+  validUntil  DateTime @map("valid_until")
+  graceDays   Int      @default(5) @map("grace_days")
+  active      Boolean  @default(true)
+  isTest      Boolean  @default(false) @map("is_test")
+  contactName String?  @map("contact_name")
+  phone       String?  @db.VarChar(20)
+  email       String?
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("customers")
 }
