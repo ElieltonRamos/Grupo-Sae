@@ -80,10 +80,10 @@ Código que usa `window`, `document` ou `localStorage` não pode rodar durante o
 Telas previstas (ver escopo no README da raiz):
 
 - **Login.**
-- **Lista de clientes**: busca por nome/CNPJ; filtros por status, plano, "vence em N dias" e teste; ordenação por coluna; indicador visual da situação calculada (ativa, vence em breve, vencida em tolerância, bloqueada, inativa); botão de copiar chave; ações: editar, renovar rápido (+30 dias, +1 ano), inativar/reativar.
+- **Lista de clientes**: busca por nome/CNPJ; filtros por status, plano, "vence em N dias" e teste; ordenação por coluna; indicador visual da situação calculada (ativa, vence em breve, vencida em tolerância, bloqueada, inativa); botão de copiar chave; ações: editar, renovar (+1 mês), inativar/reativar.
 - **Cards de resumo** no topo: total, ativos, vencendo em até 7 dias, vencidos, inativos.
 - **Formulário de cliente**: dados da licença (nome, CNPJ, plano, validade, status), marcação de teste, contato e observações.
-- **Utilização por cliente**: último uso, versão instalada, tipo de negócio e contagens do último envio.
+- **Utilização por cliente**: último uso, versão instalada, tipo de negócio e tabelas com registros no último envio.
 
 Excluir definitivamente deve ser difícil de acionar (escondido, com confirmação). Padrão do botão principal é **inativar**.
 

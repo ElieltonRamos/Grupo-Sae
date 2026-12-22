@@ -48,7 +48,7 @@ Grupo-Sae/
 - busca, filtros e ordenação;
 - situação calculada da licença (ativa, vence em breve, vencida em tolerância, bloqueada, inativa);
 - cards de resumo no topo;
-- renovação rápida (+30 dias, +1 ano);
+- renovação rápida (+1 mês);
 - inativar em vez de excluir;
 - marcação de cliente de teste;
 - contato e observações por cliente;
@@ -78,11 +78,11 @@ npm run start:dev          # API em /api
 
 # Web
 cd web && ng serve
-```
 
 # Versionamento automático (uma vez por clone)
 chmod +x .git-hooks/post-commit
 git config core.hooksPath .git-hooks
+```
 
 Detalhes (variáveis de ambiente, scripts, build) nos READMEs de cada app.
 
@@ -108,7 +108,7 @@ Não assumir nenhuma destas; perguntar antes.
 - Identidade visual da página pública (logo, paleta, tipografia) e conteúdo institucional dos setores (serviços da Sae Consultoria, textos dos produtos).
 - 2FA e rotação de chave de assinatura (`kid`) do token.
 - Desenho do backup (fase 2).
-- Domínio do servidor de licenças, `issuer` do token e `kid` inicial.
+- Domínio do servidor de licenças.
 - Quais tabelas entram na métrica de utilização (o seed do ERP deixa `companies`, `users` e `clients` sempre preenchidas).
 
 ## Instruções para agentes de IA

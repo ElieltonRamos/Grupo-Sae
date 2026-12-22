@@ -21,7 +21,7 @@ Scripts seguem o padrão do Blue ERP (`start:dev`, `prisma:generate`, `prisma:mi
 
 **Fonte de verdade: `.env-example`.** Previstas:
 
-`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET` (admin), `CORS_ORIGIN` (origem do front), chave privada de assinatura das licenças (PEM ou caminho de arquivo) e seu `kid`.
+`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET` (admin), `CORS_ORIGIN` (origem do front), `LICENSE_PRIVATE_KEY` (conteúdo PEM, não caminho de arquivo) e `LICENSE_KEY_ID`.
 
 Validar na inicialização: a aplicação não sobe com variável obrigatória ausente.
 
@@ -69,8 +69,7 @@ server/
     └── modules/
         ├── auth/          # login do admin
         ├── customers/     # CRUD de clientes/licenças (admin), license-status.ts
-        ├── licensing/     # rotas dos apps instalados (contrato fixo)
-        ├── usage/         # usage-report e resumo de utilização
+        ├── licensing/     # rotas dos apps instalados (contrato fixo) + usage-report
         └── backup/        # fase 2
 ```
 
@@ -162,9 +161,8 @@ Observações:
 - `validUntil` guarda o instante do fim do dia em `America/Sao_Paulo` (UTC-3 fixo). As respostas da API trazem `AAAA-MM-DD`.
 - CNPJ guardado só com dígitos, validado só pelo tamanho (14), e formatado na resposta.
 - `isTest` é só uma marcação visual: existe uma única licença de homologação e ela não tem comportamento especial.
-- `UsageReport` ainda não está no schema.
 
-## API do admin (`/api/admin/*`)
+## API do admin (`/api/auth` e `/api/customers`)
 
 Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do licenciamento.
 
@@ -175,7 +173,7 @@ Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do lic
   - `POST /api/customers/:id/renew`: mesmo dia do mês seguinte, sempre a partir do vencimento atual (dia inexistente vira o último dia do mês). Há um único botão de renovação, +1 mês.
   - `POST /api/customers/:id/inactivate` e `/reactivate`. Sem exclusão definitiva.
 - Resumo para os cards: total, ativos (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive`.
-- Utilização por cliente: último uso, versão, tipo de negócio e contagens do último `usage-report`.
+- Utilização por cliente: último uso, versão, tipo de negócio e tabelas com registros do último `usage-report` (endpoint pendente).
 
 ### Situação calculada da licença
 
