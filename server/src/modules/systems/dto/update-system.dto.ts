@@ -15,6 +15,7 @@ import {
 import { Type } from 'class-transformer';
 import { notUndefined, trim, trimOrNull, ValidationMessages } from '../../../common/utils/validation.js';
 import { SystemFeatureDto } from './system-feature.dto.js';
+import { SystemInstallStepDto } from './system-install-step.dto.js';
 
 export class UpdateSystemDto {
   @ApiPropertyOptional({ description: 'Nome do sistema', example: 'Blue ERP' })
@@ -57,6 +58,13 @@ export class UpdateSystemDto {
   @ValidateNested({ each: true, message: ValidationMessages.FEATURE_LIST() })
   @Type(() => SystemFeatureDto)
   features?: SystemFeatureDto[];
+
+  @ApiPropertyOptional({ type: [SystemInstallStepDto] })
+  @ValidateIf(notUndefined)
+  @IsArray({ message: ValidationMessages.STEP_LIST() })
+  @ValidateNested({ each: true, message: ValidationMessages.STEP_LIST() })
+  @Type(() => SystemInstallStepDto)
+  installSteps?: SystemInstallStepDto[];
 
   @ApiPropertyOptional({ type: String, nullable: true, example: 'https://wa.me/5538999999999' })
   @IsOptional()

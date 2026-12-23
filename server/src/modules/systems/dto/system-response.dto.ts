@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { System, SystemImage } from '../../../../generated/prisma/client.js';
 import { SystemFeatureDto } from './system-feature.dto.js';
 import { SystemImageResponseDto } from './system-image.dto.js';
+import { SystemInstallStepDto } from './system-install-step.dto.js';
 
 export class SystemResponseDto {
   @ApiProperty({ example: 1 })
@@ -27,6 +28,9 @@ export class SystemResponseDto {
 
   @ApiProperty({ type: [SystemFeatureDto] })
   features: SystemFeatureDto[];
+
+  @ApiProperty({ type: [SystemInstallStepDto] })
+  installSteps: SystemInstallStepDto[];
 
   @ApiProperty({ example: true })
   published: boolean;
@@ -55,6 +59,7 @@ export class SystemResponseDto {
     this.description = system.description;
     this.ctaUrl = system.ctaUrl;
     this.features = (system.features ?? []) as unknown as SystemFeatureDto[];
+    this.installSteps = (system.installSteps ?? []) as unknown as SystemInstallStepDto[];
     this.published = system.published;
     this.sortOrder = system.sortOrder;
     this.active = system.active;

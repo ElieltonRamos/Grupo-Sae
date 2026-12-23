@@ -23,6 +23,7 @@ export const ValidationMessages = {
   LICENSE_UNIQUE_SYSTEM: () => 'Informe no máximo uma licença por sistema',
   HTTPS_URL: (field: string) => `${field} deve ser um endereço https válido`,
   FEATURE_LIST: () => 'Lista de funcionalidades inválida',
+  STEP_LIST: () => 'Lista de passos de instalação inválida',
 };
 
 const onString = (fn: (value: string) => unknown) =>

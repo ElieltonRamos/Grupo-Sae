@@ -65,21 +65,23 @@ model UsageReport {
 }
 
 model System {
-  id          Int            @id @default(autoincrement())
-  code        String         @unique @db.VarChar(50)
-  name        String
-  tagline     String?        @db.VarChar(120)
-  summary     String?        @db.VarChar(160)
-  description String?        @db.Text
-  features    Json?
-  ctaUrl      String?        @map("cta_url") @db.VarChar(500)
-  published   Boolean        @default(false)
-  sortOrder   Int            @default(0) @map("sort_order")
-  active      Boolean        @default(true)
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
-  licenses    License[]
-  images      SystemImage[]
+  id           Int               @id @default(autoincrement())
+  code         String            @unique @db.VarChar(50)
+  name         String
+  tagline      String?           @db.VarChar(120)
+  summary      String?           @db.VarChar(160)
+  description  String?           @db.Text
+  features     Json?
+  installSteps Json?             @map("install_steps")
+  ctaUrl       String?           @map("cta_url") @db.VarChar(500)
+  published    Boolean           @default(false)
+  sortOrder    Int               @default(0) @map("sort_order")
+  active       Boolean           @default(true)
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  licenses     License[]
+  images       SystemImage[]
+  installers   SystemInstaller[]
 
   @@map("systems")
 }
@@ -95,6 +97,22 @@ model SystemImage {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("system_images")
+}
+
+model SystemInstaller {
+  id         Int      @id @default(autoincrement())
+  systemId   Int      @map("system_id")
+  system     System   @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  name       String   @db.VarChar(160)
+  storedName String   @unique @map("stored_name")
+  version    String?  @db.VarChar(32)
+  size       Int
+  sha256     String   @db.Char(64)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([systemId, name])
+  @@map("system_installers")
 }
 
 model AdminUser {

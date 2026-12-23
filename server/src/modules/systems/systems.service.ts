@@ -9,6 +9,7 @@ import { PublicProductDto } from './dto/public-product.dto.js';
 import { SystemResponseDto } from './dto/system-response.dto.js';
 import { UpdateSystemDto } from './dto/update-system.dto.js';
 import { SystemImagesService } from './system-images.service.js';
+import { SystemInstallersService } from './system-installers.service.js';
 
 const SYSTEM_NOT_FOUND = 'Sistema não encontrado';
 const CODE_ALREADY_EXISTS = 'Já existe um sistema com este código';
@@ -23,6 +24,7 @@ export class SystemsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: SystemImagesService,
+    private readonly installers: SystemInstallersService,
   ) {}
 
   async findAll(query: ListSystemsQueryDto): Promise<PaginatedResponseDto<SystemResponseDto>> {
@@ -100,6 +102,15 @@ export class SystemsService {
         if (JSON.stringify(next) !== JSON.stringify(previous)) data.features = next;
       }
 
+      if (dto.installSteps !== undefined) {
+        const plain = (list: { title: string; description: string }[]) =>
+          list.map(({ title, description }) => ({ title, description }));
+        const next = plain(dto.installSteps);
+        const previous = plain((current.installSteps ?? []) as { title: string; description: string }[]);
+
+        if (JSON.stringify(next) !== JSON.stringify(previous)) data.installSteps = next;
+      }
+
       const changed = Object.keys(data);
 
       if (changed.length === 0) {
@@ -128,6 +139,7 @@ export class SystemsService {
 
       await this.prisma.client.system.delete({ where: { id } });
       await this.images.removeFiles(system.images.map((image) => image.fileName));
+      await this.installers.removeDirectory(id);
 
       this.logger.log(`Sistema excluído (actor=${actor}, id=${id})`);
     } catch (error) {
