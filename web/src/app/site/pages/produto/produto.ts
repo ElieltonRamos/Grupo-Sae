@@ -7,7 +7,7 @@ import { PRODUCTS } from '../../../shared/products';
   selector: 'app-produto',
   template: `
     <h1 class="text-2xl font-semibold">{{ product()?.name }}</h1>
-    <p class="mt-2 text-muted">TODO: conteúdo</p>
+    <p class="mt-2 text-text-secondary">TODO: conteúdo</p>
   `,
 })
 export class Produto {

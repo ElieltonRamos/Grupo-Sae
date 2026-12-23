@@ -10,7 +10,7 @@ import { BRAND_NAME } from '../../shared/brand';
       <header class="border-b border-border">
         <nav class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 p-4">
           <a routerLink="/" class="font-semibold">{{ brand }}</a>
-          <div class="flex gap-4 text-muted">
+          <div class="flex gap-4 text-text-secondary">
             <a routerLink="/consultoria">Consultoria</a>
             <a routerLink="/tecnologia">Tecnologia</a>
             <a routerLink="/contato">Contato</a>
@@ -20,7 +20,7 @@ import { BRAND_NAME } from '../../shared/brand';
       <main class="mx-auto w-full max-w-5xl flex-1 p-4">
         <router-outlet />
       </main>
-      <footer class="border-t border-border p-4 text-center text-sm text-muted">
+      <footer class="border-t border-border p-4 text-center text-sm text-text-secondary">
         {{ brand }}
       </footer>
     </div>

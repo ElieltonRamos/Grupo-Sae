@@ -6,7 +6,7 @@ import { PageMeta } from '../../../../shared/page-meta';
   template: `
     <section class="p-4">
       <h1 class="text-2xl font-semibold">Clientes</h1>
-      <p class="mt-2 text-muted">TODO: tela</p>
+      <p class="mt-2 text-text-secondary">TODO: tela</p>
     </section>
   `,
 })

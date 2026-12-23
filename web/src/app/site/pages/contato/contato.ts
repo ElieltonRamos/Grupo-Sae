@@ -5,7 +5,7 @@ import { PageMeta } from '../../../shared/page-meta';
   selector: 'app-contato',
   template: `
     <h1 class="text-2xl font-semibold">Contato</h1>
-    <p class="mt-2 text-muted">TODO: conteúdo</p>
+    <p class="mt-2 text-text-secondary">TODO: conteúdo</p>
   `,
 })
 export class Contato {

@@ -1,0 +1,28 @@
+import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { inject } from '@angular/core';
+import { Router } from '@angular/router';
+import { catchError, throwError } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { AuthService } from './auth.service';
+
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const token = auth.token();
+  const isApi = request.url.startsWith(`${environment.apiUrl}/`);
+  const isLogin = request.url === `${environment.apiUrl}/auth/login`;
+
+  const authorized =
+    token && isApi && !isLogin ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request;
+
+  return next(authorized).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (error.status === 401 && isApi && !isLogin) {
+        auth.logout();
+        void router.navigate(['/admin/login']);
+      }
+
+      return throwError(() => error);
+    }),
+  );
+};
