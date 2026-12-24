@@ -17,7 +17,7 @@ const LICENSE_ALREADY_EXISTS = 'O cliente já possui licença deste sistema';
 const LICENSE_STILL_ACTIVE = 'Inative a licença antes de excluir';
 const LAST_LICENSE = 'O cliente precisa ter ao menos uma licença';
 
-const include = { system: true } satisfies Prisma.LicenseInclude;
+const include = { system: true, plan: { include: { businessType: true } } } satisfies Prisma.LicenseInclude;
 
 @Injectable()
 export class LicensesService {
@@ -28,7 +28,11 @@ export class LicensesService {
   buildData(dto: CreateLicenseDto) {
     return {
       systemId: dto.systemId,
-      plan: dto.plan,
+      planId: dto.planId,
+      fiscal: dto.fiscal,
+      fiscalPrice: dto.fiscalPrice,
+      customPrice: dto.customPrice,
+      customModules: dto.customModules ?? undefined,
       validUntil: endOfDay(dto.validUntil),
       graceDays: dto.graceDays,
       licenseKey: generateLicenseKey(),
@@ -52,6 +56,18 @@ export class LicensesService {
     }
   }
 
+  async assertPlan(systemId: number, planId: number, actor: string): Promise<void> {
+    const plan = await this.prisma.client.systemPlan.findFirst({
+      where: { id: planId, systemId, active: true },
+      select: { id: true },
+    });
+
+    if (!plan) {
+      this.logger.warn(`Plano inválido (actor=${actor}, id=${planId})`);
+      throw new BadRequestException('Plano não encontrado ou inativo neste sistema');
+    }
+  }
+
   async add(customerId: number, dto: CreateLicenseDto, actor: string): Promise<CustomerLicenseResponseDto> {
     try {
       const customer = await this.prisma.client.customer.findUnique({
@@ -65,6 +81,7 @@ export class LicensesService {
       }
 
       await this.assertSystemsAvailable([dto.systemId], actor);
+      await this.assertPlan(dto.systemId, dto.planId, actor);
 
       const existing = await this.prisma.client.license.findUnique({
         where: { customerId_systemId: { customerId, systemId: dto.systemId } },
@@ -91,9 +108,24 @@ export class LicensesService {
   async update(id: number, dto: UpdateLicenseDto, actor: string): Promise<CustomerLicenseResponseDto> {
     try {
       const current = await this.findOrFail(id);
-      const data: Prisma.LicenseUpdateInput = {};
+      const data: Prisma.LicenseUncheckedUpdateInput = {};
 
-      if (dto.plan !== undefined && dto.plan !== current.plan) data.plan = dto.plan;
+      if (dto.planId !== undefined && dto.planId !== current.planId) {
+        await this.assertPlan(current.systemId, dto.planId, actor);
+        data.planId = dto.planId;
+      }
+      if (dto.fiscal !== undefined && dto.fiscal !== current.fiscal) data.fiscal = dto.fiscal;
+      if (dto.fiscalPrice !== undefined && dto.fiscalPrice !== Number(current.fiscalPrice)) {
+        data.fiscalPrice = dto.fiscalPrice;
+      }
+      const price = current.customPrice === null ? null : Number(current.customPrice);
+      if (dto.customPrice !== undefined && dto.customPrice !== price) data.customPrice = dto.customPrice;
+      if (
+        dto.customModules !== undefined &&
+        JSON.stringify(dto.customModules) !== JSON.stringify(current.customModules)
+      ) {
+        data.customModules = dto.customModules ?? Prisma.DbNull;
+      }
       if (dto.graceDays !== undefined && dto.graceDays !== current.graceDays) data.graceDays = dto.graceDays;
       if (dto.validUntil !== undefined && dto.validUntil !== toDateOnly(current.validUntil)) {
         data.validUntil = endOfDay(dto.validUntil);

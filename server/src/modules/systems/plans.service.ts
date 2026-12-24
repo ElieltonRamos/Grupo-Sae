@@ -82,6 +82,10 @@ export class PlansService {
   async remove(systemId: number, id: number, actor: string): Promise<void> {
     try {
       await this.findOrFail(systemId, id);
+      if (await this.prisma.client.license.count({ where: { planId: id } })) {
+        this.logger.warn(`Exclusão negada: plano em uso (actor=${actor}, id=${id})`);
+        throw new ConflictException('Plano usado em licenças. Inative-o');
+      }
       await this.prisma.client.systemPlan.delete({ where: { id } });
       this.logger.log(`Plano excluído (actor=${actor}, id=${id})`);
     } catch (error) {

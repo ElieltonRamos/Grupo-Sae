@@ -8,11 +8,6 @@ datasource db {
   provider = "mysql"
 }
 
-enum Plan {
-  basic
-  pro
-}
-
 enum Role {
   admin
 }
@@ -38,10 +33,15 @@ model License {
   customer    Customer     @relation(fields: [customerId], references: [id])
   systemId    Int          @map("system_id")
   system      System       @relation(fields: [systemId], references: [id])
-  licenseKey  String       @unique @map("license_key")
-  plan        Plan
-  validUntil  DateTime     @map("valid_until")
-  graceDays   Int          @default(5) @map("grace_days")
+  licenseKey   String       @unique @map("license_key")
+  planId       Int          @map("plan_id")
+  plan         SystemPlan   @relation(fields: [planId], references: [id])
+  fiscal       Boolean      @default(false)
+  fiscalPrice  Decimal      @default(80) @map("fiscal_price") @db.Decimal(10, 2)
+  customPrice  Decimal?     @map("custom_price") @db.Decimal(10, 2)
+  customModules Json?       @map("custom_modules")
+  validUntil   DateTime     @map("valid_until")
+  graceDays    Int          @default(5) @map("grace_days")
   active      Boolean      @default(true)
   createdAt   DateTime     @default(now()) @map("created_at")
   updatedAt   DateTime     @updatedAt @map("updated_at")
@@ -115,6 +115,7 @@ model SystemPlan {
   active         Boolean              @default(true)
   createdAt      DateTime             @default(now()) @map("created_at")
   updatedAt      DateTime             @updatedAt @map("updated_at")
+  licenses       License[]
 
   @@unique([systemId, name])
   @@map("plans")

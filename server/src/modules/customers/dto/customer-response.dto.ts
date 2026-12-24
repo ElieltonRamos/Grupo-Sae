@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { formatCnpj } from '../../../common/utils/cnpj.js';
 import { CustomerLicenseResponseDto } from './customer-license-response.dto.js';
-import { Customer, License, System } from '../../../../generated/prisma/client.js';
+import { Customer } from '../../../../generated/prisma/client.js';
+import { LicenseWithRelations } from '../license-pricing.js';
 
 export class CustomerResponseDto {
   @ApiProperty({ example: 1 })
@@ -34,7 +35,7 @@ export class CustomerResponseDto {
   @ApiProperty()
   updatedAt: Date;
 
-  constructor(customer: Customer & { licenses: (License & { system: System })[] }, now: Date = new Date()) {
+  constructor(customer: Customer & { licenses: LicenseWithRelations[] }, now: Date = new Date()) {
     this.id = customer.id;
     this.name = customer.name;
     this.cnpj = formatCnpj(customer.cnpj);

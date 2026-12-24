@@ -17,7 +17,10 @@ const CUSTOMER_NOT_FOUND = 'Cliente não encontrado';
 const CNPJ_ALREADY_EXISTS = 'Já existe um cliente com este CNPJ';
 
 const include = {
-  licenses: { include: { system: true }, orderBy: { system: { name: 'asc' } } },
+  licenses: {
+    include: { system: true, plan: { include: { businessType: true } } },
+    orderBy: { system: { name: 'asc' } },
+  },
 } satisfies Prisma.CustomerInclude;
 
 type CustomerWithLicenses = Prisma.CustomerGetPayload<{ include: typeof include }>;
@@ -44,14 +47,14 @@ export class CustomersService {
 
     const hasLicenseFilter =
       query.systemId !== undefined ||
-      query.plan !== undefined ||
+      query.planId !== undefined ||
       query.status !== undefined ||
       query.expiresInDays !== undefined;
 
     // Os filtros precisam ser atendidos pela mesma licença.
     const matches = (license: CustomerWithLicenses['licenses'][number]) => {
       if (query.systemId !== undefined && license.systemId !== query.systemId) return false;
-      if (query.plan && license.plan !== query.plan) return false;
+      if (query.planId !== undefined && license.planId !== query.planId) return false;
 
       const { status, daysRemaining } = getLicenseStatus(license, now);
 
@@ -143,6 +146,9 @@ export class CustomersService {
         dto.licenses.map((license) => license.systemId),
         actor,
       );
+      for (const license of dto.licenses) {
+        await this.licensesService.assertPlan(license.systemId, license.planId, actor);
+      }
 
       const customer = await this.prisma.client.customer.create({
         data: {

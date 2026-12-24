@@ -1,10 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, Max, MaxLength, Min, IsString } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto.js';
 import { trim, ValidationMessages } from '../../../common/utils/validation.js';
 import { LICENSE_STATUSES, type LicenseStatus } from '../license-status.js';
-import { Plan } from '../../../../generated/prisma/enums.js';
 
 export const CUSTOMER_SORT_FIELDS = ['name', 'validUntil', 'createdAt'] as const;
 export type CustomerSortField = (typeof CUSTOMER_SORT_FIELDS)[number];
@@ -22,10 +21,12 @@ export class ListCustomersQueryDto extends PaginationQueryDto {
   @IsIn(LICENSE_STATUSES, { message: ValidationMessages.IS_ENUM('A situação', LICENSE_STATUSES) })
   status?: LicenseStatus;
 
-  @ApiPropertyOptional({ description: 'Plano', enum: Plan })
+  @ApiPropertyOptional({ description: 'Plano', example: 1, minimum: 1 })
   @IsOptional()
-  @IsEnum(Plan, { message: ValidationMessages.IS_ENUM('O plano', Object.values(Plan)) })
-  plan?: Plan;
+  @Type(() => Number)
+  @IsInt({ message: ValidationMessages.IS_INT('O plano') })
+  @Min(1, { message: ValidationMessages.MIN('O plano', 1) })
+  planId?: number;
 
   @ApiPropertyOptional({ description: 'Somente clientes com licença deste sistema', example: 1, minimum: 1 })
   @IsOptional()

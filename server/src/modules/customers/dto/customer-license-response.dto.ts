@@ -1,8 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { toDateOnly } from '../../../common/utils/date-utils.js';
 import { getLicenseStatus, LICENSE_STATUSES, type LicenseStatus } from '../license-status.js';
-import { Plan } from '../../../../generated/prisma/enums.js';
-import { License, System } from '../../../../generated/prisma/client.js';
+import { getModules, getMonthlyPrice, type LicenseWithRelations } from '../license-pricing.js';
 
 export class CustomerLicenseResponseDto {
   @ApiProperty({ example: 1 })
@@ -17,8 +16,32 @@ export class CustomerLicenseResponseDto {
   @ApiProperty({ example: 'Blue ERP' })
   systemName: string;
 
-  @ApiProperty({ enum: Plan, example: Plan.pro })
-  plan: Plan;
+  @ApiProperty({ example: 1 })
+  planId: number;
+
+  @ApiProperty({ example: 'Delivery' })
+  planName: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  businessType: string | null;
+
+  @ApiProperty({ example: true })
+  fiscal: boolean;
+
+  @ApiProperty({ example: 80 })
+  fiscalPrice: number;
+
+  @ApiProperty({ type: Number, nullable: true })
+  customPrice: number | null;
+
+  @ApiProperty({ type: [String], nullable: true })
+  customModules: string[] | null;
+
+  @ApiProperty({ type: [String] })
+  modules: string[];
+
+  @ApiProperty({ example: 230 })
+  monthlyPrice: number;
 
   @ApiProperty({ example: 'ABCDE-FGHJK-LMNPQ-RSTUV' })
   licenseKey: string;
@@ -38,14 +61,22 @@ export class CustomerLicenseResponseDto {
   @ApiProperty({ example: true })
   active: boolean;
 
-  constructor(license: License & { system: System }, now: Date = new Date()) {
+  constructor(license: LicenseWithRelations, now: Date = new Date()) {
     const { status, daysRemaining } = getLicenseStatus(license, now);
 
     this.id = license.id;
     this.systemId = license.systemId;
     this.systemCode = license.system.code;
     this.systemName = license.system.name;
-    this.plan = license.plan;
+    this.planId = license.planId;
+    this.planName = license.plan.name;
+    this.businessType = license.plan.businessType?.code ?? null;
+    this.fiscal = license.fiscal;
+    this.fiscalPrice = Number(license.fiscalPrice);
+    this.customPrice = license.customPrice === null ? null : Number(license.customPrice);
+    this.customModules = license.customModules as string[] | null;
+    this.modules = getModules(license);
+    this.monthlyPrice = getMonthlyPrice(license);
     this.licenseKey = license.licenseKey;
     this.validUntil = toDateOnly(license.validUntil);
     this.graceDays = license.graceDays;

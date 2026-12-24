@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as mariadb from 'mariadb';
-import { dumpDatabase } from './database-dump.js';
-import { dropAllTables, ensureDatabase } from './database-migrate.js';
-import type { DbConfig } from './db-config.js';
+import { dumpDatabase } from './database-dump';
+import { dropAllTables, ensureDatabase } from './database-migrate';
+import type { DbConfig } from './db-config';
 
 export const BACKUPS_TO_KEEP = 7;
 
