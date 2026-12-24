@@ -19,7 +19,7 @@ export const SITE_ROUTES: Routes = [
         loadComponent: () => import('./pages/tecnologia/tecnologia').then((m) => m.Tecnologia),
       },
       {
-        path: 'tecnologia/:produto',
+        path: 'tecnologia/:code',
         loadComponent: () => import('./pages/produto/produto').then((m) => m.Produto),
       },
       {

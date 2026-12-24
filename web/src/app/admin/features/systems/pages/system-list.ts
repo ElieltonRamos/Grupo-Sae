@@ -7,6 +7,7 @@ import { PageMeta } from '../../../../shared/page-meta';
 import { NotificationService } from '../../../../shared/toastr/notification.service';
 import { SystemImages } from '../components/system-images';
 import { SystemInstallers } from '../components/system-installers';
+import { SystemPlans } from '../components/system-plans';
 import { SystemPageForm } from '../components/system-page-form';
 import { SystemsService } from '../services/systems.service';
 import { Page, System } from '../types/system';
@@ -22,7 +23,7 @@ const toCode = (name: string) =>
 
 @Component({
   selector: 'app-system-list',
-  imports: [ReactiveFormsModule, SystemPageForm, SystemImages, SystemInstallers],
+  imports: [ReactiveFormsModule, SystemPageForm, SystemImages, SystemInstallers, SystemPlans],
   templateUrl: './system-list.html',
 })
 export class SystemList {
@@ -39,7 +40,7 @@ export class SystemList {
   protected readonly logoFile = signal<File | null>(null);
   protected readonly logoPreview = signal<string | null>(null);
   protected readonly logoRemoved = signal(false);
-  protected readonly tab = signal<'geral' | 'pagina' | 'imagens' | 'instalacao'>('geral');
+  protected readonly tab = signal<'geral' | 'pagina' | 'imagens' | 'instalacao' | 'planos'>('geral');
 
   protected pageSaved(system: System): void {
     const current = this.selected();

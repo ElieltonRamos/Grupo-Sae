@@ -17,6 +17,16 @@ const SYSTEM_HAS_LICENSES = 'Sistema com licenças não pode ser excluído. Inat
 
 const include = { images: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } } satisfies Prisma.SystemInclude;
 
+const publicInclude = {
+  ...include,
+  plans: {
+    where: { active: true },
+    orderBy: { price: 'asc' },
+    take: 1,
+    select: { price: true },
+  },
+} satisfies Prisma.SystemInclude;
+
 @Injectable()
 export class SystemsService {
   private readonly logger = new Logger(SystemsService.name);
@@ -161,7 +171,7 @@ export class SystemsService {
     const rows = await this.prisma.client.system.findMany({
       where: { published: true, active: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      include,
+      include: publicInclude,
     });
 
     return rows.map((system) => new PublicProductDto(system));
@@ -170,7 +180,7 @@ export class SystemsService {
   async findPublishedByCode(code: string): Promise<PublicProductDto> {
     const system = await this.prisma.client.system.findFirst({
       where: { code, published: true, active: true },
-      include,
+      include: publicInclude,
     });
 
     if (!system) throw new NotFoundException('Produto não encontrado');

@@ -1,0 +1,101 @@
+<div class="space-y-8 p-6">
+  <form [formGroup]="catalog" (ngSubmit)="saveCatalog()">
+    <h3 class="text-sm font-semibold">Módulos do sistema</h3>
+    <p class="text-sm text-text-muted">A chave é a mesma usada no sistema instalado. Ex.: /produtos</p>
+    <div formArrayName="modules">
+      @for (item of catalog.controls.modules.controls; track item; let i = $index) {
+        <div [formGroupName]="i" class="flex items-center gap-2">
+          <input formControlName="key" [class]="field" aria-label="Chave do módulo" placeholder="/produtos" />
+          <input formControlName="label" [class]="field" aria-label="Nome do módulo" placeholder="Produtos" />
+          <button type="button" class="text-xs text-text-muted hover:text-danger" (click)="removeModule(i)">Remover</button>
+        </div>
+      }
+    </div>
+    <div class="mt-3 flex justify-between text-sm">
+      <button type="button" class="font-medium text-primary" (click)="addModule(); catalog.markAsDirty()">+ Adicionar módulo</button>
+      <button type="submit" [disabled]="busy() || !catalog.dirty" class="rounded-(--radius-input) bg-primary px-4 py-2 font-medium text-text-inverse disabled:opacity-50">Salvar módulos</button>
+    </div>
+  </form>
+
+  @if (loading()) {
+    <p class="text-sm text-text-muted">Carregando...</p>
+  } @else if (failed()) {
+    <p class="text-sm text-danger">Não foi possível carregar. <button type="button" class="underline" (click)="load()">Tentar de novo</button></p>
+  } @else {
+    <section>
+      <h3 class="text-sm font-semibold">Tipos de empresa</h3>
+      <p class="text-sm text-text-muted">Opcional. Use quando o plano muda conforme o negócio.</p>
+      @for (item of types(); track item.id) {
+        <div class="flex items-center gap-3 text-sm">
+          <span class="w-32 truncate text-text-muted">{{ item.code }}</span>
+          <input [value]="item.name" maxlength="60" [class]="field" aria-label="Nome do tipo" (change)="updateType(item, { name: $any($event.target).value })" />
+          <button type="button" class="text-text-muted" (click)="updateType(item, { active: !item.active })">{{ item.active ? 'Inativar' : 'Reativar' }}</button>
+          <button type="button" class="text-text-muted hover:text-danger" (click)="remove('type', item.id)">{{ confirming() === 'type-' + item.id ? 'Confirmar' : 'Excluir' }}</button>
+        </div>
+      }
+      <form [formGroup]="typeForm" (ngSubmit)="addType()" class="mt-2 flex items-center gap-2">
+        <input formControlName="code" [class]="field" aria-label="Código do tipo" placeholder="MERCADO" />
+        <input formControlName="name" [class]="field" aria-label="Nome do novo tipo" placeholder="Mercado" />
+        <button type="submit" [disabled]="busy()" class="text-sm font-medium text-primary">Adicionar</button>
+      </form>
+    </section>
+
+    <section>
+      <h3 class="text-sm font-semibold">Planos</h3>
+      <p class="text-sm text-text-muted">O menor preço ativo aparece no site como "A partir de".</p>
+      @for (plan of plans(); track plan.id) {
+        <div class="mt-2 flex items-center gap-3 rounded-(--radius-input) border border-(--color-border-md) p-3 text-sm">
+          <span class="min-w-0 flex-1 truncate font-medium">{{ plan.name }}
+            @if (plan.businessType) { <span class="text-text-muted">· {{ plan.businessType }}</span> }
+            @if (!plan.active) { <span class="text-text-muted">· Inativo</span> }
+          </span>
+          <span>{{ format(plan.price) }}/mês</span>
+          <button type="button" class="text-primary" (click)="edit(plan)">Editar</button>
+          <button type="button" class="text-text-muted hover:text-danger" (click)="remove('plan', plan.id)">{{ confirming() === 'plan-' + plan.id ? 'Confirmar' : 'Excluir' }}</button>
+        </div>
+      } @empty {
+        <p class="mt-2 text-sm text-text-muted">Nenhum plano cadastrado.</p>
+      }
+
+      @if (editing() === null) {
+        <button type="button" class="mt-3 text-sm font-medium text-primary" (click)="edit('new')">+ Novo plano</button>
+      } @else {
+        <form [formGroup]="planForm" (ngSubmit)="savePlan()" class="mt-4 space-y-3 rounded-(--radius-card) bg-bg-overlay p-4 text-sm">
+          <p class="font-semibold">{{ editing() === 'new' ? 'Novo plano' : 'Editando plano' }}</p>
+          <label class="block">Nome
+            <input formControlName="name" maxlength="80" [class]="field" />
+          </label>
+          <label class="block">Tipo de empresa
+            <select formControlName="businessTypeId" [class]="field">
+              <option [ngValue]="null">Todos</option>
+              @for (item of typeOptions(); track item.id) { <option [ngValue]="item.id">{{ item.name }}</option> }
+            </select>
+          </label>
+          <label class="block">Preço por mês (R$)
+            <input formControlName="price" type="number" min="0" step="0.01" [class]="field" />
+          </label>
+          <fieldset>
+            <legend>Módulos incluídos (o fiscal é adicional da licença)</legend>
+            <div class="mt-1 grid grid-cols-2 gap-1">
+              @for (module of moduleOptions(); track module.key) {
+                <label class="flex items-center gap-2">
+                  <input type="checkbox" [checked]="selectedModules().includes(module.key)" (change)="toggleModule(module.key)" />
+                  {{ module.label }}
+                </label>
+              } @empty {
+                <span class="text-text-muted">Cadastre e salve os módulos acima.</span>
+              }
+            </div>
+          </fieldset>
+          @if (editing() !== 'new') {
+            <label class="flex items-center gap-2"><input type="checkbox" formControlName="active" /> Plano ativo</label>
+          }
+          <div class="flex justify-end gap-4">
+            <button type="button" class="text-text-secondary" (click)="editing.set(null)">Cancelar</button>
+            <button type="submit" [disabled]="busy()" class="rounded-(--radius-input) bg-primary px-4 py-2 font-medium text-text-inverse disabled:opacity-50">Salvar plano</button>
+          </div>
+        </form>
+      }
+    </section>
+  }
+</div>

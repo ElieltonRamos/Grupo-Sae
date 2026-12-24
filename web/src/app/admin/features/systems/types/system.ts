@@ -6,6 +6,28 @@ export interface SystemImage {
   isCover: boolean;
 }
 
+export interface SystemModule {
+  key: string;
+  label: string;
+}
+
+export interface BusinessType {
+  id: number;
+  code: string;
+  name: string;
+  active: boolean;
+}
+
+export interface Plan {
+  id: number;
+  name: string;
+  businessTypeId: number | null;
+  businessType: string | null;
+  price: number;
+  modules: string[];
+  active: boolean;
+}
+
 export interface Installer {
   id: number;
   name: string;
@@ -26,6 +48,7 @@ export interface System {
   ctaUrl: string | null;
   sortOrder: number;
   installSteps: { title: string; description: string }[];
+  moduleCatalog: SystemModule[];
   images: SystemImage[];
   active: boolean;
   published: boolean;

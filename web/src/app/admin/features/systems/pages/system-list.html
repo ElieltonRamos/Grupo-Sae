@@ -85,6 +85,9 @@
           <button type="button" class="rounded-(--radius-input) px-4 py-2 text-sm font-medium"
             [class]="tab() === 'instalacao' ? 'bg-primary text-text-inverse' : 'text-text-secondary'"
             [attr.aria-pressed]="tab() === 'instalacao'" (click)="tab.set('instalacao')">Instalação</button>
+          <button type="button" class="rounded-(--radius-input) px-4 py-2 text-sm font-medium"
+            [class]="tab() === 'planos' ? 'bg-primary text-text-inverse' : 'text-text-secondary'"
+            [attr.aria-pressed]="tab() === 'planos'" (click)="tab.set('planos')">Planos</button>
         </div>
       }
 
@@ -192,6 +195,12 @@
       @if (current !== 'new') {
         <div [hidden]="tab() !== 'instalacao'" class="rounded-(--radius-card) border-2 border-primary bg-bg-card">
           <app-system-installers [system]="current" (changed)="pageSaved($event)" />
+        </div>
+      }
+
+      @if (current !== 'new') {
+        <div [hidden]="tab() !== 'planos'" class="rounded-(--radius-card) border-2 border-primary bg-bg-card">
+          <app-system-plans [system]="current" (saved)="pageSaved($event)" />
         </div>
       }
     </div>

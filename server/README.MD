@@ -11,23 +11,27 @@ NestJS 11, Prisma 7 (adapter `@prisma/adapter-mariadb`), MySQL, TypeScript 5, Co
 ```bash
 cd server && npm install
 cp .env-example .env
-npm run prisma:generate && npm run prisma:migrate && npm run prisma:seed
+npm run prisma:generate && npm run prisma:migrate
 npm run start:dev          # API: /api | Swagger: /docs (só fora de production)
 ```
 
-Scripts seguem o padrão do Blue ERP (`start:dev`, `prisma:generate`, `prisma:migrate`, `prisma:seed`, build de release). **Fonte de verdade: `package.json`.**
+Scripts disponíveis seguem o padrão do Blue ERP (`start:dev`, `prisma:generate`, `prisma:migrate`, build de release). **Fonte de verdade: `package.json`.**
+
+O gerenciador de banco é compilado junto com o servidor e executado diretamente pelo arquivo gerado.
 
 ### Variáveis de ambiente
 
 **Fonte de verdade: `.env-example`.** Previstas:
 
-`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `JWT_SECRET` (admin), `CORS_ORIGIN` (origem do front), `LICENSE_PRIVATE_KEY` (conteúdo PEM, não caminho de arquivo), `LICENSE_KEY_ID`, `BACKUP_DIR` (backups dos clientes) e `UPLOAD_DIR` (imagens dos sistemas).
+`PORT`, `ENVIRONMENT`, `DATABASE_URL`, `CORS_ORIGIN` (origem do front), `LICENSE_PRIVATE_KEY` (conteúdo PEM, não caminho de arquivo), `LICENSE_KEY_ID`, `BACKUP_DIR` (backups dos clientes) e `UPLOAD_DIR` (logos, imagens e instaladores dos sistemas).
 
 Validar na inicialização: a aplicação não sobe com variável obrigatória ausente.
 
 ## Configuração
 
-- `trust proxy "loopback"` em `main.ts`: pressupõe o `cloudflared` na mesma máquina (ou reverse proxy local) para que o limitador por IP use o IP real do cliente.
+- `trust proxy "loopback"` em `main.ts`: pressupõe o túnel Cloudflare na mesma máquina (ou reverse proxy local) para que o limitador por IP use o IP real do cliente.
+- CORS usa a origem definida em `CORS_ORIGIN`.
+- O prefixo global da API é `/api`; Swagger fica em `/docs` fora de production.
 
 ## Gerenciador de banco
 
@@ -63,18 +67,17 @@ server/
     ├── main.ts
     ├── app.module.ts
     ├── app.controller.ts
-    ├── app.service.ts
     ├── common/
     │   ├── database/      # PrismaService, backup-scheduler.service.ts
     │   ├── decorators/    # @Public, @CurrentUser, @Roles
     │   ├── guards/        # JwtAuthGuard, RolesGuard
     │   ├── scripts/       # gerenciador de banco (CLI): migrations, admin, backup, restore
-    │   └── utils/         # validation.ts (ValidationMessages, @Transform, validadores), date-utils.ts, cnpj.ts, license-key.ts
+    │   └── utils/         # validation.ts, date-utils.ts, cnpj.ts, license-key.ts, logging.ts
     └── modules/
         ├── auth/          # login do admin
-        ├── customers/     # CRUD de clientes/licenças (admin), license-status.ts
+        ├── customers/     # CRUD de clientes/licenças (admin), license-status.ts, license-pricing.ts
         ├── licensing/     # rotas dos apps instalados (contrato fixo) + usage-report
-        ├── systems/       # cadastro de sistemas (admin)
+        ├── systems/       # sistemas, imagens, logos, instaladores, planos e tipos de empresa
         └── backup/        # etapa 2: backup centralizado
 ```
 
@@ -124,6 +127,7 @@ Dentro de cada módulo: `module`, `controller`, `service`, `dto/` (e `entities/`
 Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até todos os clientes migrarem; os dois não compartilham dados. Não há migração: os clientes são cadastrados de novo no painel, com chave nova. Este contrato vale para a versão do ERP que usa este servidor.
 
 **Regras**
+
 - Licença inativa é bloqueada na hora, sem tolerância (efetivo quando o app consulta o servidor).
 - Pode ficar offline até a licença vencer. Depois do vencimento há tolerância de `graceDays` dias; passado esse prazo, bloqueia.
 - O cliente avisa 3 dias antes do vencimento e avisa depois de vencida.
@@ -131,6 +135,7 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 - Qualquer outra situação (sem internet, servidor fora, 404 de rota ou host, 400, 408, 429, 5xx, timeout, resposta sem token) é falha de comunicação: o cliente segue a validade do token salvo. **Nunca devolver 401/403 por erro interno.**
 
 **`POST /api/license`** (`@Public`)
+
 - Body: `{ cnpj, licenseKey }`, com `cnpj` só dígitos. A chave vai no body, nunca na URL.
 - `200 { licenseToken }` para licença ativa, inclusive vencida ou em tolerância (o cliente decide pelos claims).
 - `401`: CNPJ inexistente ou chave inválida, com a mesma resposta nos dois casos (não permite descobrir CNPJs).
@@ -138,41 +143,50 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 - A `licenseKey` identifica o sistema. As regras de 401 e 403 passam a valer para a licença (par cliente + sistema).
 
 **Token (`licenseToken`)**
-- JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `system` (code do sistema), `plan` (`basic` | `pro`), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
+
+- JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `system` (code do sistema), `plan` (nome livre do `SystemPlan`), `businessType` (código do tipo de empresa ou `null`), `modules` (módulos efetivos da licença, incluindo `/fiscal` quando contratado), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
 - O ERP deve validar o claim `system` para recusar chave de outro sistema.
 - O cliente verifica com a chave pública embutida, escolhida pelo `kid` (aceita mais de uma). Bloqueia se `agora < iat` (relógio voltado).
-- Estados no cliente, com a mesma regra online e offline: `active`, `expiring` (até 3 dias), `grace`, `blocked`.
+- Estados no cliente, com a mesma regra online e offline: `active`, `expiring`, `grace`, `blocked`.
 - Calculado em `modules/customers/license-status.ts` (`getLicenseStatus`, `getBlockAt`), reaproveitado pelo licenciamento.
 
 **Chaves:** par RS256 novo (não reutilizar o do servidor antigo). Chave privada somente no ambiente do servidor, nunca no repositório.
 
 **`POST /api/usage-report`** (`@Public`)
+
 - Body: `cnpj`, `licenseKey`, `loginAt` (ISO 8601), `version`, `businessType`, `usage` (objeto `{ nomeDaTabela: number }`, quantidade de registros — inteiro ≥ 0; 0 = não utilizada).
 - Autentica por `cnpj` + `licenseKey` (inválido: `401`). **Aceita também licenças inativas**, para saber quem está tentando voltar.
 - Guarda só o último envio **por licença** (upsert), com `receivedAt` do servidor.
 - A métrica de utilização (proporção de tabelas com registros) é calculada na leitura, a partir do `usage` bruto.
 - O cliente nunca depende da resposta (timeout de 5 s). `5xx` só em falha real do servidor.
 
-## Modelo de dados (inicial)
+## Modelo de dados
 
-Derivado do painel atual ("Gestão de Licenças") e do `usage-report`. **A fonte de verdade é `prisma/schema.prisma`**; alinhar este trecho depois de criado.
+A fonte de verdade é `prisma/schema.prisma`.
 
 | Entidade | Campos principais |
 |---|---|
 | `Customer` | `id`, `name`, `cnpj` (único, 14 dígitos), `contactName?`, `phone?`, `email?`, `notes?`, timestamps |
-| `System` | `id`, `code` (único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50), `name`, `tagline`, `summary`, `description`, `features` (JSON), `ctaUrl`, `published`, `sortOrder`, `active`, timestamps |
+| `System` | `id`, `code` (único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50), `name`, `logoFile?`, `tagline`, `summary`, `description`, `features`, `installSteps`, `moduleCatalog`, `ctaUrl`, `published`, `sortOrder`, `active`, timestamps |
 | `SystemImage` | `id`, `systemId`, `fileName` (único), `alt`, `sortOrder`, `isCover`, `createdAt` |
-| `License` | `id`, `customerId`, `systemId` (único composto com `customerId`), `licenseKey` (única), `plan` (`basic` \| `pro`), `validUntil`, `graceDays` (padrão 5), `active`, timestamps |
+| `SystemInstaller` | `id`, `systemId`, `name`, `storedName`, `version?`, `size`, `sha256`, timestamps |
+| `SystemBusinessType` | `id`, `systemId`, `code` (único por sistema), `name`, `active`, timestamps |
+| `SystemPlan` | `id`, `systemId`, `name` (único por sistema), `businessTypeId?`, `price`, `modules`, `active`, timestamps |
+| `License` | `id`, `customerId`, `systemId`, `planId`, `fiscal`, `fiscalPrice`, `customPrice?`, `customModules?`, `licenseKey` (única), `validUntil`, `graceDays`, `active`, timestamps |
 | `UsageReport` | `id`, `licenseId` (único), `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt` |
 | `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
 
 Observações:
-- `licenseKey` no formato `XXXXX-XXXXX-XXXXX-XXXXX`, sempre gerada pelo servidor e recuperável (botão "Copiar chave"). Nenhum DTO aceita `licenseKey`.
+
+- `licenseKey` no formato `XXXXX-XXXXX-XXXXX-XXXXX`, sempre gerada pelo servidor e recuperável. Nenhum DTO aceita `licenseKey`.
 - `validUntil` guarda o instante do fim do dia em `America/Sao_Paulo` (UTC-3 fixo). As respostas da API trazem `AAAA-MM-DD`.
 - CNPJ guardado só com dígitos, validado só pelo tamanho (14), e formatado na resposta.
 - Cada cliente tem pelo menos uma licença. No máximo uma licença por par cliente + sistema.
+- Cada licença pertence a um plano ativo do mesmo sistema no momento da criação ou alteração.
+- Os módulos do plano não incluem `/fiscal`; o módulo fiscal é controlado pelo adicional da licença.
+- `customPrice` e `customModules` permitem negociação por licença; quando ausentes, são usados o preço e os módulos do plano.
 - Renovar, inativar e reativar agem sobre a licença.
-- Situação calculada, filtros e cards de resumo passam a se basear nas licenças.
+- Situação calculada, filtros e cards de resumo baseiam-se nas licenças.
 
 ## API do admin (`/api/auth`, `/api/customers`, `/api/systems`, `/api/licenses`)
 
@@ -183,20 +197,21 @@ Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do lic
   - `GET /api/systems`: listar (paginação, busca por code/name, filtro active).
   - `GET /api/systems/:id`: buscar sistema.
   - `POST /api/systems`: criar (`code`, `name`; `code` único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50).
-  - `PATCH /api/systems/:id`: editar (`name`, `active`, `tagline`, `summary`, `description`, `features`, `ctaUrl`, `published`, `sortOrder`).
+  - `PATCH /api/systems/:id`: editar (`name`, `active`, `tagline`, `summary`, `description`, `features`, `installSteps`, `moduleCatalog`, `ctaUrl`, `published`, `sortOrder`).
   - `DELETE /api/systems/:id`: excluir (somente sem licenças).
-  - Imagens:
-    - `POST /api/systems/:id/images`: multipart `file` (JPG, PNG, WebP ≤ 2 MB) + `alt`, `sortOrder?`, `isCover?`.
-    - `PATCH /api/systems/:id/images/:imageId`: editar `alt`, `sortOrder`, `isCover`.
-    - `DELETE /api/systems/:id/images/:imageId`: excluir imagem.
+  - Logo: `PUT /api/systems/:id/logo` e `DELETE /api/systems/:id/logo`, multipart com imagem JPG, PNG ou WebP de até 2 MB.
+  - Imagens: `POST /api/systems/:id/images` (multipart `file` + `alt`, JPG/PNG/WebP até 2 MB, `sortOrder?`, `isCover?`), `PATCH /api/systems/:id/images/:imageId` e `DELETE /api/systems/:id/images/:imageId`.
+  - Instaladores: `GET /api/systems/:id/installers`, `POST /api/systems/:id/installers` (arquivo `.zip` válido até 95 MB; `version?`; mesmo nome substitui), `GET /api/systems/:id/installers/:installerId/download` e `DELETE /api/systems/:id/installers/:installerId`.
+  - Planos: `GET` e `POST /api/systems/:id/plans`, `PATCH` e `DELETE /api/systems/:id/plans/:planId`. Planos têm nome, tipo de empresa opcional, preço, módulos e situação ativa.
+  - Tipos de empresa: `GET` e `POST /api/systems/:id/business-types`, `PATCH` e `DELETE /api/systems/:id/business-types/:typeId`.
 - `customers`:
-  - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `systemId`, `status`, `plan`, `expiresInDays`, `sortBy` (`name`, `validUntil` — vencimento mais próximo entre as ativas —, `createdAt`) e `order`. Filtros atendidos pela mesma licença.
+  - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `systemId`, `status`, `planId`, `expiresInDays`, `sortBy` (`name`, `validUntil` — vencimento mais próximo entre as ativas —, `createdAt`) e `order`. Filtros atendidos pela mesma licença.
   - `GET /api/customers/summary`, `GET /api/customers/:id`, `POST /api/customers`, `PATCH /api/customers/:id`.
-  - `POST /api/customers` recebe `licenses[]` (mínimo 1, uma por sistema). `PATCH` altera apenas dados do cliente.
+  - `POST /api/customers` recebe `licenses[]` (mínimo 1, uma por sistema); cada item exige `systemId`, `planId`, validade e pode receber `fiscal`, `fiscalPrice`, `customPrice`, `customModules` e `graceDays`. `PATCH` altera apenas dados do cliente.
   - `POST /api/customers/:id/licenses`: adicionar licença ao cliente.
   - `DELETE /api/customers/:id`: excluir (somente com todas as licenças inativas; apaga licenças e utilização).
 - `licenses`:
-  - `PATCH /api/licenses/:id`: editar (`plan`, `validUntil`, `graceDays`).
+  - `PATCH /api/licenses/:id`: editar `planId`, `fiscal`, `fiscalPrice`, `customPrice`, `customModules`, `validUntil` e `graceDays`.
   - `POST /api/licenses/:id/renew`: mesmo dia do mês seguinte, a partir do vencimento atual.
   - `POST /api/licenses/:id/inactivate` e `/reactivate`.
   - `GET /api/licenses/:id/usage`: utilização da licença (último envio).
@@ -208,7 +223,7 @@ Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do lic
 
 ### Situação calculada da licença
 
-Calculada no servidor (`modules/customers/license-status.ts`) a partir de `active`, `validUntil` e `graceDays`: `inactive`, `active`, `expiring` (vence em até 7 dias), `grace` (vencida, dentro dos `graceDays`) e `blocked`. `daysRemaining` traz os dias de calendário até o vencimento (`active`/`expiring`) ou até o bloqueio (`grace`); 0 é o último dia. O resumo dos cards traz `total`, `active` (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive` — **agora baseados nas licenças**.
+Calculada no servidor (`modules/customers/license-status.ts`) a partir de `active`, `validUntil` e `graceDays`: `inactive`, `active`, `expiring` (vence em até 7 dias), `grace` (vencida, dentro dos `graceDays`) e `blocked`. `daysRemaining` traz os dias de calendário até o vencimento (`active`/`expiring`) ou até o bloqueio (`grace`); 0 é o último dia. O resumo dos cards traz `total`, `active` (inclui os `expiring`), `expiring`, `expired` (`grace` + `blocked`) e `inactive` — baseados nas licenças.
 
 ## Segurança do admin
 
@@ -219,13 +234,13 @@ Senha com bcrypt (`bcryptjs`). JWT enviado em `Authorization: Bearer`, com expir
 Substitui a seção anterior "Backup centralizado (fase 2)". Nesta etapa, somente o `server/`. O módulo de envio ainda não existe no ERP.
 
 - Armazenamento em `BACKUP_DIR` (pasta por licença, sem tabela no banco).
-- `POST /api/backups`, `multipart/form-data`: `cnpj`, `licenseKey` e arquivo. O sistema é obtido pela licença.
-- Upload direto na API NestJS, pelo túnel Cloudflare. Disco de máquina própria.
+- `POST /api/backups`, `multipart/form-data`: `cnpj`, `licenseKey` e arquivo.
+- Upload direto na API NestJS, pelo túnel Cloudflare, em máquina própria.
 - Aceita licença vencida, mas **ativa** (`active = true`).
 - Somente o SQL do banco (`.sql.gz.enc`), máximo 10 MB. XML é responsabilidade do cliente.
 - Nome: `<nome-do-cliente>_<system>_AAAA-MM-DD.sql.gz.enc`, separado por cliente e sistema.
 - Retém 3 por licença; segundo envio no mesmo dia substitui o anterior.
-- Throttle: 5 requisições por minuto por IP.
+- Throttle: 5 requisições por minuto por IP. `trust proxy` está configurado como `loopback`.
 - Códigos de resposta: `201`, `400`, `401`, `403`, `413`, `429`.
 - Criptografia no app: compacta, cifra com AES-256-GCM e cifra a chave AES com RSA pública. A chave privada fica fora do servidor.
 - **Em aberto:** formato interno do arquivo cifrado.
@@ -238,11 +253,11 @@ Substitui a seção anterior "Backup centralizado (fase 2)". Nesta etapa, soment
 
 Implementadas na API pública (`@Public()`):
 
-- `GET /api/public/products`: lista sistemas com `published = true` e `active = true`, ordenados por `sortOrder`, `name`. Retorna: `code`, `name`, `tagline`, `summary`, `description`, `ctaUrl`, `features[]`, `images[]` (url, alt, sortOrder, isCover).
-- `GET /api/public/products/:code`: detalhe do produto publicado.
-- `GET /api/public/images/:fileName`: serve a imagem (Cache-Control 1 ano, imutável). Acessível mesmo se o sistema não estiver publicado.
+- `GET /api/public/products`: lista sistemas com `published = true` e `active = true`, ordenados por `sortOrder`, `name`. Retorna `code`, `name`, `tagline`, `summary`, `description`, `ctaUrl`, `features[]`, `logoUrl`, `startingPrice` (menor preço entre planos ativos, ou `null`) e `images[]` (url, alt, sortOrder, isCover).
+- `GET /api/public/products/:code`: detalhe do produto publicado com os mesmos campos.
+- `GET /api/public/images/:fileName`: serve logo ou imagem (Cache-Control 1 ano, imutável). Acessível mesmo se o sistema não estiver publicado.
 
-Campos do sistema usados: `code`, `name`, `tagline`, `summary`, `description`, `features` (JSON), `ctaUrl`, `published`, `sortOrder`, `active`, `images[]` (fileName, alt, sortOrder, isCover).
+Campos públicos do sistema: `code`, `name`, `tagline`, `summary`, `description`, `ctaUrl`, `features`, `logoUrl`, `startingPrice` e `images[]`. Planos, tipos de empresa, catálogo de módulos e preços individuais de licença não são expostos.
 
 ## Pontos de atenção
 
@@ -250,10 +265,12 @@ Campos do sistema usados: `code`, `name`, `tagline`, `summary`, `description`, `
 2. Só `401` e `403` bloqueiam o cliente. Qualquer outro erro nunca deve bloquear.
 3. Datas do token: `validUntil` e `blockAt` em milissegundos, `iat` em segundos.
 4. Testes: ainda inexistentes. Cobrir primeiro o módulo `licensing` (geração e claims do token, códigos HTTP) e `license-status.ts` (fronteiras do dia, tolerância).
-5. Hospedagem ainda não definida (ver README da raiz). Em ambientes serverless, jobs agendados e disco persistente não funcionam.
+5. O servidor pressupõe túnel Cloudflare em máquina própria; hospedagem definitiva e topologia de publicação ainda precisam ser definidas.
 
 ## Decisões em aberto
 
 Não assumir nenhuma destas; perguntar antes.
 
 - Formato interno do arquivo cifrado.
+- Hospedagem definitiva e se o Nest servirá o build do `web/`.
+- Domínio do servidor de licenças.
