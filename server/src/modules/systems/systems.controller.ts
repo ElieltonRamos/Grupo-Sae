@@ -10,6 +10,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -80,6 +81,20 @@ export class SystemsController {
   @ApiResponse({ status: HttpStatus.CONFLICT, description: 'Sistema com licenças não pode ser excluído. Inative-o' })
   remove(@Param('id', IdPipe) id: number, @CurrentUser() user: JwtPayload) {
     return this.systemsService.remove(id, toActor(user));
+  }
+
+  @Put(':id/logo')
+  @UseInterceptors(ImageUploadInterceptor)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  setLogo(@Param('id', IdPipe) id: number, @CurrentUser() user: JwtPayload, @UploadedFile() file?: UploadedImage) {
+    return this.images.setLogo(id, file, toActor(user));
+  }
+
+  @Delete(':id/logo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeLogo(@Param('id', IdPipe) id: number, @CurrentUser() user: JwtPayload) {
+    return this.images.removeLogo(id, toActor(user));
   }
 
   @Post(':id/images')

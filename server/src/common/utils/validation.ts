@@ -24,6 +24,10 @@ export const ValidationMessages = {
   HTTPS_URL: (field: string) => `${field} deve ser um endereço https válido`,
   FEATURE_LIST: () => 'Lista de funcionalidades inválida',
   STEP_LIST: () => 'Lista de passos de instalação inválida',
+  MONEY: (field: string) => `${field} deve ser um valor com até 2 casas decimais`,
+  MODULE_LIST: () => 'Lista de módulos inválida (use chaves como /produtos)',
+  FISCAL_IN_PLAN: () => 'O módulo /fiscal é um adicional da licença e não entra no plano',
+  BUSINESS_TYPE_CODE: (field: string) => `${field} deve conter apenas letras maiúsculas, números e _`,
 };
 
 const onString = (fn: (value: string) => unknown) =>

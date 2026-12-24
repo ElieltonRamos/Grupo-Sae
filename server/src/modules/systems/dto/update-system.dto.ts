@@ -1,5 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayUnique,
   IsArray,
   IsBoolean,
   IsInt,
@@ -16,6 +17,7 @@ import { Type } from 'class-transformer';
 import { notUndefined, trim, trimOrNull, ValidationMessages } from '../../../common/utils/validation.js';
 import { SystemFeatureDto } from './system-feature.dto.js';
 import { SystemInstallStepDto } from './system-install-step.dto.js';
+import { SystemModuleDto } from './system-module.dto.js';
 
 export class UpdateSystemDto {
   @ApiPropertyOptional({ description: 'Nome do sistema', example: 'Blue ERP' })
@@ -65,6 +67,14 @@ export class UpdateSystemDto {
   @ValidateNested({ each: true, message: ValidationMessages.STEP_LIST() })
   @Type(() => SystemInstallStepDto)
   installSteps?: SystemInstallStepDto[];
+
+  @ApiPropertyOptional({ type: [SystemModuleDto] })
+  @ValidateIf(notUndefined)
+  @IsArray({ message: ValidationMessages.MODULE_LIST() })
+  @ArrayUnique((item: SystemModuleDto) => item?.key, { message: ValidationMessages.MODULE_LIST() })
+  @ValidateNested({ each: true, message: ValidationMessages.MODULE_LIST() })
+  @Type(() => SystemModuleDto)
+  moduleCatalog?: SystemModuleDto[];
 
   @ApiPropertyOptional({ type: String, nullable: true, example: 'https://wa.me/5538999999999' })
   @IsOptional()

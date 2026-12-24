@@ -1,0 +1,203 @@
+<div class="mx-auto grid max-w-6xl grid-cols-[20rem_1fr] items-start gap-8">
+  <aside class="rounded-(--radius-card) bg-bg-sidebar p-3">
+    <div class="flex items-center justify-between px-2 py-1">
+      <h1 class="text-lg font-semibold">Sistemas</h1>
+      <button type="button" (click)="open('new')"
+        class="rounded-(--radius-input) bg-primary px-3 py-1.5 text-sm font-medium text-text-inverse">
+        Novo
+      </button>
+    </div>
+
+    <input type="search" aria-label="Buscar sistema" placeholder="Buscar por nome ou código"
+      class="mt-3 w-full rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-3 py-2 text-sm outline-none focus:border-primary"
+      (input)="filter({ search: $any($event.target).value })" />
+    <select aria-label="Situação" class="mt-2 w-full rounded-(--radius-input) bg-bg-sidebar px-2 py-1 text-sm text-text-secondary"
+      (change)="filter({ active: $any($event.target).value })">
+      <option value="">Ativos e inativos</option>
+      <option value="true">Somente ativos</option>
+      <option value="false">Somente inativos</option>
+    </select>
+
+    @if (loading()) {
+      <p class="p-3 text-sm text-text-muted">Carregando...</p>
+    } @else if (!result()) {
+      <p class="p-3 text-sm text-danger">
+        Não foi possível carregar.
+        <button type="button" class="underline" (click)="filter({})">Tentar de novo</button>
+      </p>
+    } @else {
+      @let current = selected();
+      <ul class="mt-2 space-y-1">
+        @for (system of result()!.data; track system.id) {
+          <li>
+            <button type="button" (click)="open(system)"
+              class="flex w-full items-center gap-3 rounded-(--radius-input) px-3 py-2.5 text-left hover:bg-(--color-bg-hover-md)"
+              [class.bg-primary-subtle]="current !== 'new' && current?.id === system.id"
+              [class.ring-2]="current !== 'new' && current?.id === system.id"
+              [class.ring-primary]="current !== 'new' && current?.id === system.id">
+              @if (system.logoUrl) {
+                <img [src]="system.logoUrl" alt="" class="size-9 shrink-0 rounded-lg object-contain" />
+              } @else {
+                <span aria-hidden="true"
+                  class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-subtle font-semibold text-primary-text">
+                  {{ system.name.charAt(0) }}
+                </span>
+              }
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium">{{ system.name }}</span>
+                <span class="block truncate text-xs text-text-muted">{{ system.code }}</span>
+              </span>
+              @if (!system.active) {
+                <span class="text-xs text-text-muted">Inativo</span>
+              }
+            </button>
+          </li>
+        } @empty {
+          <li class="p-3 text-sm text-text-muted">Nenhum sistema encontrado.</li>
+        }
+      </ul>
+
+      @if (result()!.totalPages > 1) {
+        <div class="mt-3 flex items-center justify-between px-2 text-sm">
+          <button type="button" class="disabled:opacity-40" [disabled]="query().page <= 1"
+            (click)="filter({ page: query().page - 1 })">Anterior</button>
+          <span class="text-text-muted">{{ query().page }} de {{ result()!.totalPages }}</span>
+          <button type="button" class="disabled:opacity-40" [disabled]="query().page >= result()!.totalPages"
+            (click)="filter({ page: query().page + 1 })">Próxima</button>
+        </div>
+      }
+    }
+  </aside>
+
+  @if (selected(); as current) {
+    <div class="min-w-0">
+      @if (current !== 'new') {
+        <div class="mb-3 flex gap-2" role="group" aria-label="Seções do sistema">
+          <button type="button" class="rounded-(--radius-input) px-4 py-2 text-sm font-medium"
+            [class]="tab() === 'geral' ? 'bg-primary text-text-inverse' : 'text-text-secondary'"
+            [attr.aria-pressed]="tab() === 'geral'" (click)="tab.set('geral')">Geral</button>
+          <button type="button" class="rounded-(--radius-input) px-4 py-2 text-sm font-medium"
+            [class]="tab() === 'pagina' ? 'bg-primary text-text-inverse' : 'text-text-secondary'"
+            [attr.aria-pressed]="tab() === 'pagina'" (click)="tab.set('pagina')">Página do site</button>
+          <button type="button" class="rounded-(--radius-input) px-4 py-2 text-sm font-medium"
+            [class]="tab() === 'imagens' ? 'bg-primary text-text-inverse' : 'text-text-secondary'"
+            [attr.aria-pressed]="tab() === 'imagens'" (click)="tab.set('imagens')">Imagens</button>
+          <button type="button" class="rounded-(--radius-input) px-4 py-2 text-sm font-medium"
+            [class]="tab() === 'instalacao' ? 'bg-primary text-text-inverse' : 'text-text-secondary'"
+            [attr.aria-pressed]="tab() === 'instalacao'" (click)="tab.set('instalacao')">Instalação</button>
+        </div>
+      }
+
+      <div [hidden]="tab() !== 'geral'">
+        <form [formGroup]="form" (ngSubmit)="save()"
+          class="overflow-hidden rounded-(--radius-card) border-2 border-primary bg-bg-card">
+          <div class="flex items-center gap-3 bg-primary-subtle px-6 py-3 text-sm">
+            <p class="min-w-0 flex-1 truncate font-semibold text-primary-text">
+              {{ current === 'new' ? 'Novo sistema' : 'Editando ' + current.name }}
+            </p>
+            @if (form.dirty || logoFile() || logoRemoved()) {
+              <span class="text-warning">Alterações não salvas</span>
+            }
+            <button type="button" class="text-text-secondary" (click)="selected.set(null)">Fechar</button>
+          </div>
+
+          <div class="space-y-6 p-6">
+            <div class="flex items-start gap-5">
+              <div class="flex flex-col items-center gap-1">
+                <label class="flex size-24 cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-(--color-border-md) text-center text-xs text-text-muted hover:border-primary focus-within:border-primary">
+                  @if (logoPreview()) {
+                    <img [src]="logoPreview()" alt="Logo do sistema" class="size-full object-contain" />
+                  } @else {
+                    <span>Enviar logo</span>
+                  }
+                  <input #logo type="file" class="sr-only" aria-label="Logo do sistema"
+                    accept="image/png,image/jpeg,image/webp" (change)="pickLogo(logo)" />
+                </label>
+                @if (logoPreview()) {
+                  <button type="button" class="text-xs text-text-muted" (click)="setLogo(null, true)">Remover</button>
+                }
+              </div>
+
+              <div class="min-w-0 flex-1">
+                <label class="block text-sm text-text-secondary">
+                  Nome do sistema
+                  <input formControlName="name"
+                    class="mt-1 block w-full rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-3 py-2 text-xl font-semibold text-text-primary outline-none focus:border-primary" />
+                </label>
+                @if (form.controls.name.touched && form.controls.name.invalid) {
+                  <p class="mt-1 text-sm text-danger">Informe o nome, com até 191 caracteres</p>
+                }
+                <p class="mt-2 break-all text-sm text-text-muted">
+                  /tecnologia/{{ form.getRawValue().code }}
+                  @if (current === 'new' && !editingCode()) {
+                    <button type="button" class="ml-2 underline" (click)="editingCode.set(true)">Ajustar código</button>
+                  }
+                </p>
+              </div>
+            </div>
+
+            @if (current === 'new') {
+              @if (editingCode()) {
+                <label class="block text-sm text-text-secondary">
+                  Código (não muda depois de criado)
+                  <input formControlName="code"
+                    class="mt-1 block w-full rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-3 py-2 text-text-primary outline-none focus:border-primary" />
+                </label>
+              }
+              @if (form.controls.code.invalid && (form.controls.code.touched || form.controls.name.touched)) {
+                <p class="text-sm text-danger">O código precisa ter letras minúsculas, números ou hífen</p>
+              }
+            } @else {
+              <details class="text-sm text-text-muted">
+                <summary class="cursor-pointer">Mais opções</summary>
+                <div class="mt-3 space-y-3">
+                  <label class="flex items-center gap-2">
+                    <input type="checkbox" formControlName="active" />
+                    Sistema ativo (inativo não aceita novas licenças)
+                  </label>
+                  <div class="flex gap-4">
+                    <button type="button" class="underline hover:text-danger" (click)="remove(current)">
+                      {{ confirming() ? 'Confirmar exclusão' : 'Excluir sistema' }}
+                    </button>
+                    @if (confirming()) {
+                      <button type="button" (click)="confirming.set(false)">Manter</button>
+                    }
+                  </div>
+                </div>
+              </details>
+            }
+          </div>
+
+          <div class="flex justify-end border-t border-(--color-border-md) px-6 py-4">
+            <button type="submit" [disabled]="saving()"
+              class="rounded-(--radius-input) bg-primary px-5 py-2 text-sm font-medium text-text-inverse disabled:opacity-50">
+              {{ current === 'new' ? 'Cadastrar sistema' : 'Salvar alterações' }}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      @if (current !== 'new') {
+        <div [hidden]="tab() !== 'pagina'" class="rounded-(--radius-card) border-2 border-primary bg-bg-card">
+          <app-system-page-form [system]="current" (saved)="pageSaved($event)" />
+        </div>
+      }
+
+      @if (current !== 'new') {
+        <div [hidden]="tab() !== 'imagens'" class="rounded-(--radius-card) border-2 border-primary bg-bg-card">
+          <app-system-images [system]="current" (changed)="pageSaved($event)" />
+        </div>
+      }
+
+      @if (current !== 'new') {
+        <div [hidden]="tab() !== 'instalacao'" class="rounded-(--radius-card) border-2 border-primary bg-bg-card">
+          <app-system-installers [system]="current" (changed)="pageSaved($event)" />
+        </div>
+      }
+    </div>
+  } @else {
+    <div class="rounded-(--radius-card) border border-dashed border-(--color-border-md) p-12 text-center">
+      <p class="text-text-secondary">Escolha um sistema na lista ou cadastre um novo.</p>
+    </div>
+  }
+</div>

@@ -25,6 +25,9 @@ export class PublicProductDto {
   @ApiProperty({ type: [SystemFeatureDto] })
   features: SystemFeatureDto[];
 
+  @ApiProperty({ type: String, nullable: true })
+  logoUrl: string | null;
+
   @ApiProperty({ type: [SystemImageResponseDto] })
   images: SystemImageResponseDto[];
 
@@ -35,6 +38,7 @@ export class PublicProductDto {
     this.summary = system.summary;
     this.description = system.description;
     this.ctaUrl = system.ctaUrl;
+    this.logoUrl = system.logoFile ? `/api/public/images/${system.logoFile}` : null;
     this.features = (system.features ?? []) as unknown as SystemFeatureDto[];
     this.images = system.images.map((image) => new SystemImageResponseDto(image));
   }

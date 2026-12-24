@@ -68,11 +68,13 @@ model System {
   id           Int               @id @default(autoincrement())
   code         String            @unique @db.VarChar(50)
   name         String
+  logoFile     String?           @map("logo_file")
   tagline      String?           @db.VarChar(120)
   summary      String?           @db.VarChar(160)
   description  String?           @db.Text
   features     Json?
   installSteps Json?             @map("install_steps")
+  moduleCatalog Json?            @map("module_catalog")
   ctaUrl       String?           @map("cta_url") @db.VarChar(500)
   published    Boolean           @default(false)
   sortOrder    Int               @default(0) @map("sort_order")
@@ -82,6 +84,8 @@ model System {
   licenses     License[]
   images       SystemImage[]
   installers   SystemInstaller[]
+  plans        SystemPlan[]
+  businessTypes SystemBusinessType[]
 
   @@map("systems")
 }
@@ -97,6 +101,38 @@ model SystemImage {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("system_images")
+}
+
+model SystemPlan {
+  id             Int                  @id @default(autoincrement())
+  systemId       Int                  @map("system_id")
+  system         System               @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  name           String               @db.VarChar(80)
+  businessTypeId Int?                 @map("business_type_id")
+  businessType   SystemBusinessType?  @relation(fields: [businessTypeId], references: [id], onDelete: SetNull)
+  price          Decimal              @db.Decimal(10, 2)
+  modules        Json
+  active         Boolean              @default(true)
+  createdAt      DateTime             @default(now()) @map("created_at")
+  updatedAt      DateTime             @updatedAt @map("updated_at")
+
+  @@unique([systemId, name])
+  @@map("plans")
+}
+
+model SystemBusinessType {
+  id        Int          @id @default(autoincrement())
+  systemId  Int          @map("system_id")
+  system    System       @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  code      String       @db.VarChar(30)
+  name      String       @db.VarChar(60)
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+  plans     SystemPlan[]
+
+  @@unique([systemId, code])
+  @@map("business_types")
 }
 
 model SystemInstaller {

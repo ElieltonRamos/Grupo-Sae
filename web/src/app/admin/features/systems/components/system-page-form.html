@@ -1,0 +1,98 @@
+<form [formGroup]="form" (ngSubmit)="save()" class="space-y-8 p-6">
+  <p class="text-sm text-text-secondary">
+    Preencha o que o visitante vai ler em /tecnologia/{{ system().code }}.
+    Em cada bloco, a área colorida do desenho mostra onde o texto aparece.
+  </p>
+
+  <section class="flex gap-5">
+    <app-page-map area="topo" />
+    <div class="min-w-0 flex-1 space-y-4">
+      <label class="block text-sm font-medium">
+        Chamada
+        <span class="block font-normal text-text-muted">A frase de destaque no topo. Diga o benefício principal.</span>
+        <input formControlName="tagline" maxlength="120" [class]="field" placeholder="Ex.: Sua loja organizada do caixa ao estoque" />
+        <span class="block text-right text-xs font-normal text-text-muted">{{ form.getRawValue().tagline.length }}/120</span>
+      </label>
+      <label class="block text-sm font-medium">
+        Resumo
+        <span class="block font-normal text-text-muted">Aparece na lista de produtos e nos buscadores.</span>
+        <textarea formControlName="summary" maxlength="160" rows="2" [class]="field"></textarea>
+        <span class="block text-right text-xs font-normal text-text-muted">{{ form.getRawValue().summary.length }}/160</span>
+      </label>
+    </div>
+  </section>
+
+  <section class="flex gap-5">
+    <app-page-map area="texto" />
+    <label class="min-w-0 flex-1 text-sm font-medium">
+      Descrição
+      <span class="block font-normal text-text-muted">Explique para quem é o sistema e o que ele resolve.</span>
+      <textarea formControlName="description" maxlength="5000" rows="6" [class]="field"></textarea>
+    </label>
+  </section>
+
+  <section class="flex gap-5">
+    <app-page-map area="lista" />
+    <div class="min-w-0 flex-1" formArrayName="features">
+      <h3 class="text-sm font-medium">Funcionalidades</h3>
+      <p class="text-sm text-text-muted">O que o sistema faz, um item por vez. As setas mudam a ordem.</p>
+
+      @for (item of features.controls; track item; let i = $index) {
+        <div [formGroupName]="i" class="mt-3 rounded-(--radius-input) border border-(--color-border-md) p-3">
+          <input formControlName="title" maxlength="80" [class]="field" aria-label="Título da funcionalidade" placeholder="Título. Ex.: Controle de estoque" />
+          <input formControlName="description" maxlength="300" [class]="field" aria-label="Descrição da funcionalidade" placeholder="Uma frase explicando" />
+          @if (item.touched && item.invalid) {
+            <p class="mt-1 text-sm text-danger">Preencha o título e a descrição</p>
+          }
+          <div class="mt-2 flex gap-4 text-xs text-text-muted">
+            <button type="button" class="disabled:opacity-30" [disabled]="i === 0" (click)="moveFeature(i, -1)">↑ Subir</button>
+            <button type="button" class="disabled:opacity-30" [disabled]="i === features.length - 1" (click)="moveFeature(i, 1)">↓ Descer</button>
+            <button type="button" class="ml-auto hover:text-danger" (click)="removeFeature(i)">Remover</button>
+          </div>
+        </div>
+      }
+
+      <button type="button" class="mt-3 text-sm font-medium text-primary" (click)="addFeature()">+ Adicionar funcionalidade</button>
+    </div>
+  </section>
+
+  <section class="flex gap-5">
+    <app-page-map area="botao" />
+    <label class="min-w-0 flex-1 text-sm font-medium">
+      Link do botão de contato
+      <span class="block font-normal text-text-muted">Para WhatsApp, use https://wa.me/55 seguido do DDD e número.</span>
+      <input formControlName="ctaUrl" type="url" [class]="field" placeholder="https://wa.me/5538999999999" />
+      @if (form.controls.ctaUrl.invalid && form.controls.ctaUrl.touched) {
+        <span class="block font-normal text-danger">O link precisa começar com https://</span>
+      }
+    </label>
+  </section>
+
+  <section class="space-y-3 rounded-(--radius-card) bg-bg-overlay p-4">
+    <label class="flex items-center gap-2 text-sm font-medium">
+      <input type="checkbox" formControlName="published" />
+      Publicar no site
+    </label>
+    <p class="text-sm text-text-muted">Desmarcado, a página fica como rascunho e ninguém a vê.</p>
+    @if (form.getRawValue().published && !system().active) {
+      <p class="text-sm text-warning">O sistema está inativo, então a página não vai aparecer.</p>
+    }
+    @if (form.getRawValue().published && missing().length) {
+      <p class="text-sm text-warning">Recomendado antes de publicar: preencher {{ missing().join(', ') }}.</p>
+    }
+    <label class="block text-sm">
+      Posição na lista de produtos (menor aparece primeiro)
+      <input formControlName="sortOrder" type="number" min="0" step="1" [class]="field" />
+    </label>
+  </section>
+
+  <div class="flex items-center justify-end gap-4">
+    @if (form.dirty) {
+      <span class="text-sm text-warning">Alterações não salvas</span>
+    }
+    <button type="submit" [disabled]="saving()"
+      class="rounded-(--radius-input) bg-primary px-5 py-2 text-sm font-medium text-text-inverse disabled:opacity-50">
+      Salvar página
+    </button>
+  </div>
+</form>

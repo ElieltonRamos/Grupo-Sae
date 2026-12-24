@@ -111,6 +111,13 @@ export class SystemsService {
         if (JSON.stringify(next) !== JSON.stringify(previous)) data.installSteps = next;
       }
 
+      if (dto.moduleCatalog !== undefined) {
+        const next = dto.moduleCatalog.map(({ key, label }) => ({ key, label }));
+        const previous = ((current.moduleCatalog ?? []) as { key: string; label: string }[])
+          .map(({ key, label }) => ({ key, label }));
+        if (JSON.stringify(next) !== JSON.stringify(previous)) data.moduleCatalog = next;
+      }
+
       const changed = Object.keys(data);
 
       if (changed.length === 0) {
@@ -138,7 +145,10 @@ export class SystemsService {
       }
 
       await this.prisma.client.system.delete({ where: { id } });
-      await this.images.removeFiles(system.images.map((image) => image.fileName));
+      await this.images.removeFiles([
+        ...system.images.map((image) => image.fileName),
+        ...(system.logoFile ? [system.logoFile] : []),
+      ]);
       await this.installers.removeDirectory(id);
 
       this.logger.log(`Sistema excluído (actor=${actor}, id=${id})`);

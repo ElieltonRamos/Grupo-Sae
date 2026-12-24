@@ -3,6 +3,7 @@ import { System, SystemImage } from '../../../../generated/prisma/client.js';
 import { SystemFeatureDto } from './system-feature.dto.js';
 import { SystemImageResponseDto } from './system-image.dto.js';
 import { SystemInstallStepDto } from './system-install-step.dto.js';
+import { SystemModuleDto } from './system-module.dto.js';
 
 export class SystemResponseDto {
   @ApiProperty({ example: 1 })
@@ -32,6 +33,9 @@ export class SystemResponseDto {
   @ApiProperty({ type: [SystemInstallStepDto] })
   installSteps: SystemInstallStepDto[];
 
+  @ApiProperty({ type: [SystemModuleDto] })
+  moduleCatalog: SystemModuleDto[];
+
   @ApiProperty({ example: true })
   published: boolean;
 
@@ -40,6 +44,9 @@ export class SystemResponseDto {
 
   @ApiProperty({ example: true })
   active: boolean;
+
+  @ApiProperty({ type: String, nullable: true })
+  logoUrl: string | null;
 
   @ApiProperty({ type: [SystemImageResponseDto] })
   images: SystemImageResponseDto[];
@@ -60,9 +67,11 @@ export class SystemResponseDto {
     this.ctaUrl = system.ctaUrl;
     this.features = (system.features ?? []) as unknown as SystemFeatureDto[];
     this.installSteps = (system.installSteps ?? []) as unknown as SystemInstallStepDto[];
+    this.moduleCatalog = (system.moduleCatalog ?? []) as unknown as SystemModuleDto[];
     this.published = system.published;
     this.sortOrder = system.sortOrder;
     this.active = system.active;
+    this.logoUrl = system.logoFile ? `/api/public/images/${system.logoFile}` : null;
     this.images = system.images.map((image) => new SystemImageResponseDto(image));
     this.createdAt = system.createdAt;
     this.updatedAt = system.updatedAt;

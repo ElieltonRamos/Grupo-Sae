@@ -1,0 +1,65 @@
+<div class="space-y-5 p-6">
+  <p class="text-sm text-text-secondary">
+    Mostre o sistema em uso. A <strong>capa</strong> é a imagem principal da página.
+    Tudo aqui é salvo na hora.
+  </p>
+
+  <label
+    class="flex cursor-pointer flex-col items-center gap-2 rounded-(--radius-card) border-2 border-dashed p-8 text-center hover:border-primary focus-within:border-primary"
+    [class]="dragging() ? 'border-primary bg-primary-subtle' : 'border-(--color-border-md)'"
+    (dragover)="$event.preventDefault(); dragging.set(true)"
+    (dragleave)="dragging.set(false)"
+    (drop)="drop($event)">
+    <svg viewBox="0 0 80 56" class="h-12" aria-hidden="true">
+      <rect x="4" y="4" width="72" height="48" rx="8" class="fill-none stroke-text-muted" stroke-width="3" />
+      <circle cx="24" cy="21" r="6" class="fill-primary" />
+      <path d="M8 46l20-16 12 10 14-15 18 21z" class="fill-primary opacity-40" />
+    </svg>
+    <span class="text-sm font-medium">{{ busy() || 'Arraste as imagens para cá ou clique para escolher' }}</span>
+    <span class="text-xs text-text-muted">PNG, JPG ou WebP, até 2 MB cada. Prefira capturas de tela na horizontal.</span>
+    <input #picker type="file" multiple class="sr-only" accept="image/png,image/jpeg,image/webp"
+      [disabled]="!!busy()" (change)="pick(picker)" />
+  </label>
+
+  <ul class="grid grid-cols-2 gap-4">
+    @for (image of images(); track image.id; let i = $index) {
+      <li class="overflow-hidden rounded-(--radius-card) border-2"
+        [class]="image.isCover ? 'border-primary' : 'border-(--color-border-md)'">
+        <div class="relative aspect-video bg-bg-overlay">
+          <img [src]="image.url" [alt]="image.alt" class="size-full object-contain" />
+          @if (image.isCover) {
+            <span class="absolute left-2 top-2 rounded-(--radius-badge) bg-primary px-2 py-0.5 text-xs text-text-inverse">Capa</span>
+          }
+        </div>
+
+        <div class="space-y-2 p-3">
+          <label class="block text-xs text-text-muted">
+            O que aparece na imagem
+            <input #alt maxlength="160" [value]="image.alt" [disabled]="!!busy()" (change)="rename(image, alt)"
+              class="mt-1 block w-full rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-2 py-1 text-sm text-text-primary outline-none focus:border-primary" />
+          </label>
+
+          <div class="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
+            <button type="button" aria-label="Mover para antes" class="disabled:opacity-30"
+              [disabled]="!!busy() || i === 0" (click)="move(i, -1)">←</button>
+            <button type="button" aria-label="Mover para depois" class="disabled:opacity-30"
+              [disabled]="!!busy() || i === images().length - 1" (click)="move(i, 1)">→</button>
+            @if (!image.isCover) {
+              <button type="button" [disabled]="!!busy()" (click)="setCover(image)">Usar como capa</button>
+            }
+            @if (confirming() === image.id) {
+              <button type="button" class="ml-auto text-danger" [disabled]="!!busy()" (click)="remove(image)">Confirmar</button>
+              <button type="button" (click)="confirming.set(null)">Manter</button>
+            } @else {
+              <button type="button" class="ml-auto hover:text-danger" (click)="confirming.set(image.id)">Excluir</button>
+            }
+          </div>
+        </div>
+      </li>
+    }
+  </ul>
+
+  @if (!images().length) {
+    <p class="text-center text-sm text-text-muted">Nenhuma imagem ainda. A primeira enviada vira a capa.</p>
+  }
+</div>

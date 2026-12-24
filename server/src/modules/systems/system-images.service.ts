@@ -7,6 +7,7 @@ import { join, resolve } from 'path';
 import { PrismaService } from '../../common/database/prisma.service.js';
 import { rethrow } from '../../common/utils/logging.js';
 import { CreateSystemImageDto, SystemImageResponseDto, UpdateSystemImageDto } from './dto/system-image.dto.js';
+import { SystemResponseDto } from './dto/system-response.dto.js';
 
 export interface UploadedImage {
   size: number;
@@ -114,15 +115,69 @@ export class SystemImagesService {
     }
   }
 
+  async setLogo(systemId: number, file: UploadedImage | undefined, actor: string) {
+    try {
+      const current = await this.findSystem(systemId);
+      const extension = file ? detectExtension(file.buffer) : null;
+
+      if (!file || !extension) {
+        this.logger.warn(`Logo inválido (actor=${actor}, id=${systemId})`);
+        throw new BadRequestException(INVALID_IMAGE);
+      }
+
+      const fileName = `${randomUUID()}.${extension}`;
+      await mkdir(this.root, { recursive: true });
+      await writeFile(join(this.root, fileName), file.buffer);
+
+      const system = await this.prisma.client.system.update({
+        where: { id: systemId },
+        data: { logoFile: fileName },
+        include: { images: true },
+      });
+      if (current.logoFile) await this.removeFiles([current.logoFile]);
+
+      this.logger.log(`Logo atualizado (actor=${actor}, id=${systemId})`);
+      return new SystemResponseDto(system);
+    } catch (error) {
+      rethrow(this.logger, error, `Falha ao salvar logo (actor=${actor}, id=${systemId})`);
+    }
+  }
+
+  async removeLogo(systemId: number, actor: string): Promise<void> {
+    try {
+      const current = await this.findSystem(systemId);
+      if (!current.logoFile) return;
+
+      await this.prisma.client.system.update({ where: { id: systemId }, data: { logoFile: null } });
+      await this.removeFiles([current.logoFile]);
+      this.logger.log(`Logo removido (actor=${actor}, id=${systemId})`);
+    } catch (error) {
+      rethrow(this.logger, error, `Falha ao remover logo (actor=${actor}, id=${systemId})`);
+    }
+  }
+
+  private async findSystem(id: number) {
+    const system = await this.prisma.client.system.findUnique({ where: { id }, select: { logoFile: true } });
+
+    if (!system) {
+      this.logger.warn(`Sistema não encontrado (id=${id})`);
+      throw new NotFoundException(SYSTEM_NOT_FOUND);
+    }
+
+    return system;
+  }
+
   async open(fileName: string) {
     const image = await this.prisma.client.systemImage.findUnique({ where: { fileName } });
-    if (!image) throw new NotFoundException(IMAGE_NOT_FOUND);
+    const logo = image ? null : await this.prisma.client.system.findFirst({ where: { logoFile: fileName } });
+    const storedName = image?.fileName ?? logo?.logoFile;
+    if (!storedName) throw new NotFoundException(IMAGE_NOT_FOUND);
 
-    const path = join(this.root, image.fileName);
+    const path = join(this.root, storedName);
     const info = await stat(path).catch(() => null);
     if (!info) throw new NotFoundException(IMAGE_NOT_FOUND);
 
-    const extension = image.fileName.split('.').pop() as keyof typeof CONTENT_TYPES;
+    const extension = storedName.split('.').pop() as keyof typeof CONTENT_TYPES;
 
     return { stream: createReadStream(path), type: CONTENT_TYPES[extension], length: info.size };
   }

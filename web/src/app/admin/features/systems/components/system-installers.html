@@ -1,0 +1,99 @@
+<div class="space-y-8 p-6">
+  <section class="space-y-3">
+    <div class="flex items-center gap-4">
+      <svg viewBox="0 0 64 64" class="h-14 shrink-0" aria-hidden="true">
+        <rect x="12" y="8" width="40" height="48" rx="6" class="fill-none stroke-primary" stroke-width="3" />
+        <path d="M32 10v4M32 18v4M32 26v4" class="stroke-primary" stroke-width="5" />
+        <rect x="27" y="34" width="10" height="12" rx="2" class="fill-primary" />
+      </svg>
+      <div>
+        <h3 class="text-sm font-medium">Arquivos de instalação</h3>
+        <p class="text-sm text-text-muted">
+          Arquivos .zip de até 95 MB. Enviar um arquivo com o mesmo nome substitui o anterior.
+          Somente administradores baixam.
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-end gap-3">
+      <label class="text-xs text-text-muted">
+        Versão (opcional, preencha antes de escolher)
+        <input #version maxlength="32" placeholder="1.4.2"
+          class="mt-1 block rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-3 py-2 text-sm text-text-primary outline-none focus:border-primary" />
+      </label>
+      <label class="cursor-pointer rounded-(--radius-input) bg-primary px-4 py-2 text-sm font-medium text-text-inverse focus-within:outline-2"
+        [class.opacity-50]="upload()">
+        Escolher arquivos
+        <input #picker type="file" accept=".zip" multiple class="sr-only" [disabled]="!!upload()"
+          (change)="send(picker, version)" />
+      </label>
+    </div>
+
+    @if (upload(); as current) {
+      <div role="status">
+        <p class="text-sm">{{ current.percent < 100 ? 'Enviando' : 'Processando' }} {{ current.name }} ({{ current.percent }}%)</p>
+        <progress class="h-2 w-full accent-primary" max="100" [value]="current.percent"></progress>
+      </div>
+    }
+
+    <ul class="divide-y divide-(--color-border-md)">
+      @for (item of items(); track item.id) {
+        <li class="flex flex-wrap items-center gap-3 py-3 text-sm">
+          <span class="min-w-0 flex-1">
+            <span class="block truncate font-medium">{{ item.name }}</span>
+            <span class="block text-xs text-text-muted">
+              {{ item.version ? 'Versão ' + item.version + ', ' : '' }}{{ megabytes(item.size) }} MB, enviado em {{ item.updatedAt | date: 'dd/MM/yyyy HH:mm' }}
+            </span>
+          </span>
+          <button type="button" class="text-primary" (click)="download(item)">Baixar</button>
+          @if (confirming() === item.id) {
+            <button type="button" class="text-danger" (click)="remove(item)">Confirmar</button>
+            <button type="button" (click)="confirming.set(null)">Manter</button>
+          } @else {
+            <button type="button" class="text-text-muted hover:text-danger" (click)="confirming.set(item.id)">Excluir</button>
+          }
+        </li>
+      } @empty {
+        <li class="py-3 text-sm text-text-muted">Nenhum arquivo enviado.</li>
+      }
+    </ul>
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="saveSteps()" class="space-y-3 border-t border-(--color-border-md) pt-6">
+    <h3 class="text-sm font-medium">Como instalar</h3>
+    <p class="text-sm text-text-muted">Um passo por vez, na ordem em que a pessoa deve fazer.</p>
+
+    <ol formArrayName="steps" class="space-y-3">
+      @for (step of steps.controls; track step; let i = $index) {
+        <li [formGroupName]="i" class="flex gap-3">
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-sm font-semibold text-primary-text">{{ i + 1 }}</span>
+          <div class="min-w-0 flex-1 space-y-2">
+            <input formControlName="title" maxlength="80" aria-label="Título do passo" placeholder="Ex.: Extraia o arquivo"
+              class="block w-full rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-3 py-2 text-sm outline-none focus:border-primary" />
+            <textarea formControlName="description" maxlength="1000" rows="2" aria-label="Explicação do passo" placeholder="Explique o que fazer"
+              class="block w-full rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-3 py-2 text-sm outline-none focus:border-primary"></textarea>
+            @if (step.touched && step.invalid) {
+              <p class="text-sm text-danger">Preencha o título e a explicação</p>
+            }
+            <div class="flex gap-4 text-xs text-text-muted">
+              <button type="button" class="disabled:opacity-30" [disabled]="i === 0" (click)="moveStep(i, -1)">↑ Subir</button>
+              <button type="button" class="disabled:opacity-30" [disabled]="i === steps.length - 1" (click)="moveStep(i, 1)">↓ Descer</button>
+              <button type="button" class="ml-auto hover:text-danger" (click)="removeStep(i)">Remover</button>
+            </div>
+          </div>
+        </li>
+      }
+    </ol>
+
+    <div class="flex items-center gap-4">
+      <button type="button" class="text-sm font-medium text-primary" (click)="addStep()">+ Adicionar passo</button>
+      @if (form.dirty) {
+        <span class="ml-auto text-sm text-warning">Alterações não salvas</span>
+      }
+      <button type="submit" [disabled]="saving()" [class.ml-auto]="!form.dirty"
+        class="rounded-(--radius-input) bg-primary px-5 py-2 text-sm font-medium text-text-inverse disabled:opacity-50">
+        Salvar passos
+      </button>
+    </div>
+  </form>
+</div>

@@ -18,6 +18,10 @@ export const ADMIN_ROUTES: Routes = [
         path: 'clientes',
         loadComponent: () => import('./features/customers/pages/customer-list').then((m) => m.CustomerList),
       },
+      {
+        path: 'sistemas',
+        loadComponent: () => import('./features/systems/pages/system-list').then((m) => m.SystemList),
+      },
     ],
   },
 ];
