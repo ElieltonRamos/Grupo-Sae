@@ -22,9 +22,6 @@ export class CustomerLicenseResponseDto {
   @ApiProperty({ example: 'Delivery' })
   planName: string;
 
-  @ApiProperty({ type: String, nullable: true })
-  businessType: string | null;
-
   @ApiProperty({ example: true })
   fiscal: boolean;
 
@@ -70,7 +67,6 @@ export class CustomerLicenseResponseDto {
     this.systemName = license.system.name;
     this.planId = license.planId;
     this.planName = license.plan.name;
-    this.businessType = license.plan.businessType?.code ?? null;
     this.fiscal = license.fiscal;
     this.fiscalPrice = Number(license.fiscalPrice);
     this.customPrice = license.customPrice === null ? null : Number(license.customPrice);

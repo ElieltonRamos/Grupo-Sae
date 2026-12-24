@@ -1,0 +1,57 @@
+@let item = license();
+<div class="rounded-(--radius-input) border border-(--color-border-md) p-4 text-sm">
+  <div class="flex justify-between gap-3">
+    <p class="font-semibold">{{ item.systemName }} · {{ item.planName }}</p>
+    <span [class]="classes[item.status]">{{ labels[item.status] }}</span>
+  </div>
+  <p class="text-text-muted">Válida até {{ item.validUntil | date: 'dd/MM/yyyy' }} · R$ {{ item.monthlyPrice }}/mês</p>
+  <p class="mt-1 font-mono">{{ item.licenseKey }} <button type="button" class="ml-2 text-primary" (click)="copy()">Copiar</button></p>
+
+  <div class="mt-3 flex flex-wrap gap-4">
+    <button type="button" class="font-medium text-primary" [disabled]="busy()" (click)="act('renew')">{{ confirming() === 'renew' ? 'Confirmar renovação' : 'Renovar +1 mês' }}</button>
+    <button type="button" (click)="editing.set(!editing())">{{ editing() ? 'Cancelar edição' : 'Editar' }}</button>
+    <button type="button" (click)="showUsage()">Utilização</button>
+    <button type="button" (click)="toggleBackups()">Backups</button>
+    @if (item.active) {
+      <button type="button" class="ml-auto text-text-muted" (click)="act('inactivate')">{{ confirming() === 'inactivate' ? 'Confirmar bloqueio' : 'Inativar' }}</button>
+    } @else {
+      <button type="button" class="ml-auto text-text-muted" (click)="act('reactivate')">Reativar</button>
+      @if (!single()) {
+        <button type="button" class="text-text-muted hover:text-danger" (click)="act('remove')">{{ confirming() === 'remove' ? 'Confirmar exclusão' : 'Excluir' }}</button>
+      }
+    }
+  </div>
+
+  @if (usage(); as data) {
+    <div class="mt-3 rounded-(--radius-input) bg-bg-overlay p-3">
+      @if (data === 'empty') {
+        <p>Nenhum envio recebido.</p>
+      } @else {
+        <p>{{ data.percentage }}% em uso ({{ data.used }} de {{ data.total }}) · versão {{ data.version }} · {{ data.businessType }}</p>
+        <p>Último acesso: {{ data.loginAt | date: 'dd/MM/yyyy HH:mm' }}</p>
+        <p class="text-text-muted">Usadas: @for (t of data.usedTables; track t.table) { {{ t.table }} ({{ t.rows }}) }</p>
+        <p class="text-text-muted">Sem uso: {{ data.unusedTables.join(', ') }}</p>
+      }
+    </div>
+  }
+  @if (backups(); as list) {
+    <div class="mt-3 space-y-2 rounded-(--radius-input) bg-bg-overlay p-3">
+      @for (backup of list; track backup.fileName) {
+        <div class="flex items-center justify-between gap-3">
+          <span>{{ backup.date | date: 'dd/MM/yyyy' }} · {{ formatSize(backup.size) }}</span>
+          <button type="button" class="text-primary disabled:opacity-50" [disabled]="!!downloading()" (click)="download(backup.fileName)">
+            {{ downloading() === backup.fileName ? 'Baixando...' : 'Baixar' }}
+          </button>
+        </div>
+      } @empty {
+        <p>Nenhum backup recebido.</p>
+      }
+    </div>
+  }
+  @if (editing()) {
+    <div class="mt-3">
+      <app-license-form [license]="item" />
+      <button type="button" [disabled]="busy()" class="mt-3 rounded-(--radius-input) bg-primary px-4 py-2 text-text-inverse" (click)="save()">Salvar licença</button>
+    </div>
+  }
+</div>

@@ -1,14 +1,22 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnChanges, inject, input, output, signal } from '@angular/core';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Observable, finalize, forkJoin } from 'rxjs';
+import { Observable, finalize } from 'rxjs';
 import { NotificationService } from '../../../../shared/toastr/notification.service';
 import { PlansService } from '../services/plans.service';
 import { SystemsService } from '../services/systems.service';
-import { BusinessType, Plan, System } from '../types/system';
+import { Plan, System } from '../types/system';
 
 type ModuleGroup = FormGroup<{ key: FormControl<string>; label: FormControl<string> }>;
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+const slug = (text: string, separator: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, separator)
+    .replace(new RegExp(`^${separator}+|${separator}+$`, 'g'), '');
 
 @Component({
   selector: 'app-system-plans',
@@ -24,27 +32,22 @@ export class SystemPlans implements OnChanges {
   private readonly systems = inject(SystemsService);
   private readonly notification = inject(NotificationService);
   private loadedId = 0;
+  private readonly autoKeys = new WeakSet<ModuleGroup>();
 
   protected readonly plans = signal<Plan[]>([]);
-  protected readonly types = signal<BusinessType[]>([]);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
   protected readonly busy = signal(false);
   protected readonly editing = signal<number | 'new' | null>(null);
   protected readonly selectedModules = signal<string[]>([]);
-  protected readonly confirming = signal('');
+  protected readonly confirming = signal<number | null>(null);
   protected readonly field =
     'mt-1 block w-full rounded-(--radius-input) border border-(--color-border-md) bg-bg-base px-3 py-2 text-sm text-text-primary outline-none focus:border-primary';
   protected readonly format = (value: number) => money.format(value);
 
   protected readonly catalog = this.fb.group({ modules: this.fb.array<ModuleGroup>([]) });
-  protected readonly typeForm = this.fb.group({
-    code: ['', [Validators.required, Validators.maxLength(30), Validators.pattern(/^[A-Za-z0-9_]+$/)]],
-    name: ['', [Validators.required, Validators.maxLength(60)]],
-  });
   protected readonly planForm = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(80)]],
-    businessTypeId: this.fb.control<number | null>(null),
     price: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), Validators.max(999999)]),
     active: [true],
   });
@@ -60,8 +63,7 @@ export class SystemPlans implements OnChanges {
     if (!changed) return;
     this.loadedId = system.id;
     this.editing.set(null);
-    this.confirming.set('');
-    this.typeForm.reset();
+    this.confirming.set(null);
     this.loading.set(true);
     this.load();
   }
@@ -69,11 +71,10 @@ export class SystemPlans implements OnChanges {
   protected load(): void {
     const id = this.loadedId;
     this.failed.set(false);
-    forkJoin({ plans: this.service.listPlans(id), types: this.service.listTypes(id) }).subscribe({
-      next: ({ plans, types }) => {
+    this.service.listPlans(id).subscribe({
+      next: (plans) => {
         if (id !== this.loadedId) return;
         this.plans.set(plans);
-        this.types.set(types);
         this.loading.set(false);
       },
       error: () => {
@@ -85,12 +86,28 @@ export class SystemPlans implements OnChanges {
   }
 
   protected addModule(key = '', label = ''): void {
-    this.catalog.controls.modules.push(
-      this.fb.group({
-        key: [key, [Validators.required, Validators.pattern(/^\/[a-z0-9-]+$/)]],
-        label: [label, [Validators.required, Validators.maxLength(60)]],
-      }),
-    );
+    const group = this.fb.group({
+      key: [key, [Validators.required, Validators.pattern(/^\/[a-z0-9-]+$/)]],
+      label: [label, [Validators.required, Validators.maxLength(60)]],
+    });
+    if (!key) this.autoKeys.add(group);
+    this.catalog.controls.modules.push(group);
+  }
+
+  protected newModule(): void {
+    if (this.catalog.getRawValue().modules.some((m) => !m.label.trim())) return;
+    this.addModule();
+    this.catalog.markAsDirty();
+  }
+
+  protected suggestKey(group: ModuleGroup): void {
+    if (!this.autoKeys.has(group)) return;
+    const value = slug(group.controls.label.value, '-');
+    group.controls.key.setValue(value ? `/${value}` : '');
+  }
+
+  protected keepKey(group: ModuleGroup): void {
+    this.autoKeys.delete(group);
   }
 
   protected removeModule(index: number): void {
@@ -105,36 +122,15 @@ export class SystemPlans implements OnChanges {
       return;
     }
     const moduleCatalog = this.catalog.getRawValue().modules;
+    const keys = moduleCatalog.map((m) => m.key);
+    if (new Set(keys).size !== keys.length) {
+      this.notification.warning('Há módulos com o mesmo código');
+      return;
+    }
     this.run(this.systems.updatePage(this.system().id, { moduleCatalog }), 'Módulos salvos', (system) => {
       this.catalog.markAsPristine();
       this.saved.emit(system);
     });
-  }
-
-  protected addType(): void {
-    if (this.typeForm.invalid) {
-      this.typeForm.markAllAsTouched();
-      this.notification.warning('Informe o código (letras, números e _) e o nome');
-      return;
-    }
-    this.run(this.service.createType(this.system().id, this.typeForm.getRawValue()), 'Tipo cadastrado', () => {
-      this.typeForm.reset();
-      this.load();
-    });
-  }
-
-  protected updateType(type: BusinessType, body: { name?: string; active?: boolean }): void {
-    if (body.name !== undefined && !body.name.trim()) {
-      this.notification.warning('O nome é obrigatório');
-      this.load();
-      return;
-    }
-    this.run(this.service.updateType(this.system().id, type.id, body), 'Tipo salvo', () => this.load());
-  }
-
-  protected typeOptions(): BusinessType[] {
-    const current = this.planForm.controls.businessTypeId.value;
-    return this.types().filter((t) => t.active || t.id === current);
   }
 
   protected moduleOptions(): { key: string; label: string }[] {
@@ -146,7 +142,7 @@ export class SystemPlans implements OnChanges {
   }
 
   protected edit(plan: Plan | 'new'): void {
-    this.confirming.set('');
+    this.confirming.set(null);
     this.editing.set(plan === 'new' ? 'new' : plan.id);
     this.planForm.reset(plan === 'new' ? {} : plan);
     this.selectedModules.set(plan === 'new' ? [] : [...plan.modules]);
@@ -159,14 +155,14 @@ export class SystemPlans implements OnChanges {
 
   protected savePlan(): void {
     const editing = this.editing();
-    const { name, businessTypeId, price, active } = this.planForm.getRawValue();
+    const { name, price, active } = this.planForm.getRawValue();
     if (editing === null) return;
     if (this.planForm.invalid || price === null) {
       this.planForm.markAllAsTouched();
       this.notification.warning('Informe o nome e o preço do plano');
       return;
     }
-    const body = { name: name.trim(), businessTypeId, price, modules: this.selectedModules() };
+    const body = { name: name.trim(), price, modules: this.selectedModules() };
     const id = this.system().id;
     const request =
       editing === 'new'
@@ -178,17 +174,14 @@ export class SystemPlans implements OnChanges {
     });
   }
 
-  protected remove(kind: 'plan' | 'type', id: number): void {
-    const token = `${kind}-${id}`;
-    if (this.confirming() !== token) {
-      this.confirming.set(token);
+  protected remove(id: number): void {
+    if (this.confirming() !== id) {
+      this.confirming.set(id);
       return;
     }
-    const systemId = this.system().id;
-    const request = kind === 'plan' ? this.service.removePlan(systemId, id) : this.service.removeType(systemId, id);
-    this.run(request, 'Excluído', () => {
-      this.confirming.set('');
-      if (kind === 'plan' && this.editing() === id) this.editing.set(null);
+    this.run(this.service.removePlan(this.system().id, id), 'Excluído', () => {
+      this.confirming.set(null);
+      if (this.editing() === id) this.editing.set(null);
       this.load();
     });
   }

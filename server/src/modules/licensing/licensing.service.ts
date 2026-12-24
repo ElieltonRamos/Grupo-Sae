@@ -55,7 +55,6 @@ export class LicensingService {
           cnpj: customer.cnpj,
           system: license.system.code,
           plan: license.plan.name,
-          businessType: license.plan.businessType?.code ?? null,
           modules: getModules(license),
           validUntil: license.validUntil.getTime(),
           blockAt: getBlockAt(license.validUntil, license.graceDays).getTime(),
@@ -108,7 +107,7 @@ export class LicensingService {
   async authenticate(dto: LicenseRequestDto) {
     const customer = await this.prisma.client.customer.findUnique({
       where: { cnpj: dto.cnpj },
-      include: { licenses: { include: { system: true, plan: { include: { businessType: true } } } } },
+      include: { licenses: { include: { system: true, plan: true } } },
     });
     const license = customer?.licenses.find((item) => safeEqual(dto.licenseKey, item.licenseKey));
 

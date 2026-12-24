@@ -49,7 +49,7 @@ Grupo-Sae/
 - cadastro de sistemas (listar, criar, editar, inativar, **excluir sem licenças**);
 - logo, imagens, instaladores `.zip` e passos de instalação por sistema;
 - conteúdo da página de venda do sistema (tagline, resumo, descrição, funcionalidades, link, publicação e ordem);
-- catálogo de módulos, tipos de empresa e planos por sistema;
+- catálogo de módulos e planos por sistema;
 - cliente: gerenciar as licenças (uma por sistema), com mínimo de uma;
 - lista de clientes: mostrar os sistemas e a situação de cada licença;
 - situação calculada da licença (ativa, vence em breve, vencida em tolerância, bloqueada, inativa);

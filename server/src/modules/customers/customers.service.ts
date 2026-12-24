@@ -18,7 +18,7 @@ const CNPJ_ALREADY_EXISTS = 'Já existe um cliente com este CNPJ';
 
 const include = {
   licenses: {
-    include: { system: true, plan: { include: { businessType: true } } },
+    include: { system: true, plan: true },
     orderBy: { system: { name: 'asc' } },
   },
 } satisfies Prisma.CustomerInclude;

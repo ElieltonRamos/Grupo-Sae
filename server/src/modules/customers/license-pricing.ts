@@ -1,9 +1,9 @@
-import { License, System, SystemBusinessType, SystemPlan } from '../../../generated/prisma/client.js';
+import { License, System, SystemPlan } from '../../../generated/prisma/client.js';
 import { FISCAL_MODULE } from '../systems/dto/system-module.dto.js';
 
 export type LicenseWithRelations = License & {
   system: System;
-  plan: SystemPlan & { businessType: SystemBusinessType | null };
+  plan: SystemPlan;
 };
 
 /** Módulos negociados ou do plano; o fiscal só entra pelo adicional. */

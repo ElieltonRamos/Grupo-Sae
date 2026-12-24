@@ -44,7 +44,7 @@ web/
         ├── layout/          # layout, navegação e tema
         └── features/
             ├── auth/        # login
-            ├── systems/     # sistemas, página, imagens, instaladores, planos e tipos de empresa
+            ├── systems/     # sistemas, página, imagens, instaladores e planos
             ├── customers/   # clientes e licenças
             ├── licenses/    # gestão de licenças por cliente
             └── backup/      # etapa 2 (somente server/ por enquanto)
@@ -104,7 +104,7 @@ Telas implementadas ou previstas no escopo atual:
   - Página do site: tagline, resumo, descrição, funcionalidades, link, publicação e ordem;
   - Imagens: upload JPG/PNG/WebP até 2 MB, ordem, texto alternativo, capa e exclusão;
   - Instalação: instaladores `.zip` até 95 MB, versão, download, exclusão e passos de instalação;
-  - Planos: catálogo de módulos, tipos de empresa e planos com preço, módulos e situação ativa.
+  - Planos: catálogo de módulos e planos com preço, módulos e situação ativa.
 - **Lista de clientes**: busca por nome/CNPJ; filtros por status, plano, sistema e "vence em N dias"; ordenação por coluna; indicador visual da situação calculada; botão de copiar chave; ações de editar cliente, adicionar licença e excluir quando todas as licenças estiverem inativas.
 - **Cliente**: gerenciar as licenças, uma por sistema, com mínimo de uma.
 - **Cards de resumo** no topo: total, ativos, vencendo em até 7 dias, vencidos e inativos — baseados nas licenças.

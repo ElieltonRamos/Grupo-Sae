@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  ArrayNotContains, ArrayUnique, IsArray, IsBoolean, IsInt, IsNotEmpty, IsNumber, IsOptional,
+  ArrayNotContains, ArrayUnique, IsArray, IsBoolean, IsNotEmpty, IsNumber,
   IsString, Matches, Max, MaxLength, Min, ValidateIf,
 } from 'class-validator';
 import { notUndefined, trim, ValidationMessages } from '../../../common/utils/validation.js';
-import { SystemBusinessType, SystemPlan } from '../../../../generated/prisma/client.js';
+import { SystemPlan } from '../../../../generated/prisma/client.js';
 import { FISCAL_MODULE, MODULE_KEY } from './system-module.dto.js';
 
 export class CreatePlanDto {
@@ -14,12 +14,6 @@ export class CreatePlanDto {
   @IsNotEmpty({ message: ValidationMessages.REQUIRED('O nome') })
   @MaxLength(80, { message: ValidationMessages.MAX_LENGTH('O nome', 80) })
   name: string;
-
-  @ApiPropertyOptional({ type: Number, nullable: true, example: 1 })
-  @IsOptional()
-  @IsInt({ message: ValidationMessages.IS_INT('O tipo de empresa') })
-  @Min(1, { message: ValidationMessages.MIN('O tipo de empresa', 1) })
-  businessTypeId?: number | null;
 
   @ApiProperty({ example: 150 })
   @IsNumber({ maxDecimalPlaces: 2 }, { message: ValidationMessages.MONEY('O preço') })
@@ -43,12 +37,6 @@ export class UpdatePlanDto {
   @IsNotEmpty({ message: ValidationMessages.REQUIRED('O nome') })
   @MaxLength(80, { message: ValidationMessages.MAX_LENGTH('O nome', 80) })
   name?: string;
-
-  @ApiPropertyOptional({ type: Number, nullable: true })
-  @IsOptional()
-  @IsInt({ message: ValidationMessages.IS_INT('O tipo de empresa') })
-  @Min(1, { message: ValidationMessages.MIN('O tipo de empresa', 1) })
-  businessTypeId?: number | null;
 
   @ApiPropertyOptional()
   @ValidateIf(notUndefined)
@@ -74,17 +62,13 @@ export class UpdatePlanDto {
 export class PlanResponseDto {
   @ApiProperty() id: number;
   @ApiProperty() name: string;
-  @ApiProperty({ type: Number, nullable: true }) businessTypeId: number | null;
-  @ApiProperty({ type: String, nullable: true }) businessType: string | null;
   @ApiProperty() price: number;
   @ApiProperty({ type: [String] }) modules: string[];
   @ApiProperty() active: boolean;
 
-  constructor(plan: SystemPlan & { businessType: SystemBusinessType | null }) {
+  constructor(plan: SystemPlan) {
     this.id = plan.id;
     this.name = plan.name;
-    this.businessTypeId = plan.businessTypeId;
-    this.businessType = plan.businessType?.code ?? null;
     this.price = Number(plan.price);
     this.modules = plan.modules as string[];
     this.active = plan.active;

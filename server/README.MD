@@ -77,7 +77,7 @@ server/
         ├── auth/          # login do admin
         ├── customers/     # CRUD de clientes/licenças (admin), license-status.ts, license-pricing.ts
         ├── licensing/     # rotas dos apps instalados (contrato fixo) + usage-report
-        ├── systems/       # sistemas, imagens, logos, instaladores, planos e tipos de empresa
+        ├── systems/       # sistemas, imagens, logos, instaladores e planos
         └── backup/        # etapa 2: backup centralizado
 ```
 
@@ -144,7 +144,7 @@ Sem retrocompatibilidade com o servidor antigo (Vercel). Ele continua no ar até
 
 **Token (`licenseToken`)**
 
-- JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `system` (code do sistema), `plan` (nome livre do `SystemPlan`), `businessType` (código do tipo de empresa ou `null`), `modules` (módulos efetivos da licença, incluindo `/fiscal` quando contratado), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
+- JWT RS256 com `kid` no header. Claims: `cnpj` (só dígitos), `system` (code do sistema), `plan` (nome livre do `SystemPlan`), `modules` (módulos efetivos da licença, incluindo `/fiscal` quando contratado), `validUntil` (ms epoch, fim do dia em `America/Sao_Paulo`), `blockAt` (ms epoch, `validUntil` + `graceDays`) e `iat` (segundos). Sem `exp`, `companyId` nem `maxOfflineDays`.
 - O ERP deve validar o claim `system` para recusar chave de outro sistema.
 - O cliente verifica com a chave pública embutida, escolhida pelo `kid` (aceita mais de uma). Bloqueia se `agora < iat` (relógio voltado).
 - Estados no cliente, com a mesma regra online e offline: `active`, `expiring`, `grace`, `blocked`.
@@ -170,8 +170,7 @@ A fonte de verdade é `prisma/schema.prisma`.
 | `System` | `id`, `code` (único, minúsculo, imutável, `^[a-z0-9-]+$`, máx 50), `name`, `logoFile?`, `tagline`, `summary`, `description`, `features`, `installSteps`, `moduleCatalog`, `ctaUrl`, `published`, `sortOrder`, `active`, timestamps |
 | `SystemImage` | `id`, `systemId`, `fileName` (único), `alt`, `sortOrder`, `isCover`, `createdAt` |
 | `SystemInstaller` | `id`, `systemId`, `name`, `storedName`, `version?`, `size`, `sha256`, timestamps |
-| `SystemBusinessType` | `id`, `systemId`, `code` (único por sistema), `name`, `active`, timestamps |
-| `SystemPlan` | `id`, `systemId`, `name` (único por sistema), `businessTypeId?`, `price`, `modules`, `active`, timestamps |
+| `SystemPlan` | `id`, `systemId`, `name` (único por sistema), `price`, `modules`, `active`, timestamps |
 | `License` | `id`, `customerId`, `systemId`, `planId`, `fiscal`, `fiscalPrice`, `customPrice?`, `customModules?`, `licenseKey` (única), `validUntil`, `graceDays`, `active`, timestamps |
 | `UsageReport` | `id`, `licenseId` (único), `loginAt`, `version`, `businessType`, `usage` (JSON), `receivedAt` |
 | `AdminUser` | `id`, `email` (único), `passwordHash`, `role` (enum `Role`, hoje só `admin`), `active`, timestamps |
@@ -202,8 +201,7 @@ Autenticada (`JwtAuthGuard` + `RolesGuard`), separada das rotas públicas do lic
   - Logo: `PUT /api/systems/:id/logo` e `DELETE /api/systems/:id/logo`, multipart com imagem JPG, PNG ou WebP de até 2 MB.
   - Imagens: `POST /api/systems/:id/images` (multipart `file` + `alt`, JPG/PNG/WebP até 2 MB, `sortOrder?`, `isCover?`), `PATCH /api/systems/:id/images/:imageId` e `DELETE /api/systems/:id/images/:imageId`.
   - Instaladores: `GET /api/systems/:id/installers`, `POST /api/systems/:id/installers` (arquivo `.zip` válido até 95 MB; `version?`; mesmo nome substitui), `GET /api/systems/:id/installers/:installerId/download` e `DELETE /api/systems/:id/installers/:installerId`.
-  - Planos: `GET` e `POST /api/systems/:id/plans`, `PATCH` e `DELETE /api/systems/:id/plans/:planId`. Planos têm nome, tipo de empresa opcional, preço, módulos e situação ativa.
-  - Tipos de empresa: `GET` e `POST /api/systems/:id/business-types`, `PATCH` e `DELETE /api/systems/:id/business-types/:typeId`.
+  - Planos: `GET` e `POST /api/systems/:id/plans`, `PATCH` e `DELETE /api/systems/:id/plans/:planId`. Planos têm nome, preço, módulos e situação ativa.
 - `customers`:
   - `GET /api/customers`: paginação, `search` (nome ou CNPJ), `systemId`, `status`, `planId`, `expiresInDays`, `sortBy` (`name`, `validUntil` — vencimento mais próximo entre as ativas —, `createdAt`) e `order`. Filtros atendidos pela mesma licença.
   - `GET /api/customers/summary`, `GET /api/customers/:id`, `POST /api/customers`, `PATCH /api/customers/:id`.
@@ -257,7 +255,7 @@ Implementadas na API pública (`@Public()`):
 - `GET /api/public/products/:code`: detalhe do produto publicado com os mesmos campos.
 - `GET /api/public/images/:fileName`: serve logo ou imagem (Cache-Control 1 ano, imutável). Acessível mesmo se o sistema não estiver publicado.
 
-Campos públicos do sistema: `code`, `name`, `tagline`, `summary`, `description`, `ctaUrl`, `features`, `logoUrl`, `startingPrice` e `images[]`. Planos, tipos de empresa, catálogo de módulos e preços individuais de licença não são expostos.
+Campos públicos do sistema: `code`, `name`, `tagline`, `summary`, `description`, `ctaUrl`, `features`, `logoUrl`, `startingPrice` e `images[]`. Planos, catálogo de módulos e preços individuais de licença não são expostos.
 
 ## Pontos de atenção
 

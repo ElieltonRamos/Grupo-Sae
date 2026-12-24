@@ -85,7 +85,6 @@ model System {
   images       SystemImage[]
   installers   SystemInstaller[]
   plans        SystemPlan[]
-  businessTypes SystemBusinessType[]
 
   @@map("systems")
 }
@@ -108,8 +107,6 @@ model SystemPlan {
   systemId       Int                  @map("system_id")
   system         System               @relation(fields: [systemId], references: [id], onDelete: Cascade)
   name           String               @db.VarChar(80)
-  businessTypeId Int?                 @map("business_type_id")
-  businessType   SystemBusinessType?  @relation(fields: [businessTypeId], references: [id], onDelete: SetNull)
   price          Decimal              @db.Decimal(10, 2)
   modules        Json
   active         Boolean              @default(true)
@@ -119,21 +116,6 @@ model SystemPlan {
 
   @@unique([systemId, name])
   @@map("plans")
-}
-
-model SystemBusinessType {
-  id        Int          @id @default(autoincrement())
-  systemId  Int          @map("system_id")
-  system    System       @relation(fields: [systemId], references: [id], onDelete: Cascade)
-  code      String       @db.VarChar(30)
-  name      String       @db.VarChar(60)
-  active    Boolean      @default(true)
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
-  plans     SystemPlan[]
-
-  @@unique([systemId, code])
-  @@map("business_types")
 }
 
 model SystemInstaller {

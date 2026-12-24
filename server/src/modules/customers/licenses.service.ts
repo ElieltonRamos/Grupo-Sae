@@ -17,7 +17,7 @@ const LICENSE_ALREADY_EXISTS = 'O cliente já possui licença deste sistema';
 const LICENSE_STILL_ACTIVE = 'Inative a licença antes de excluir';
 const LAST_LICENSE = 'O cliente precisa ter ao menos uma licença';
 
-const include = { system: true, plan: { include: { businessType: true } } } satisfies Prisma.LicenseInclude;
+const include = { system: true, plan: true } satisfies Prisma.LicenseInclude;
 
 @Injectable()
 export class LicensesService {

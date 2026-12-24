@@ -1,0 +1,41 @@
+<div class="space-y-6 rounded-(--radius-card) border-2 border-primary bg-bg-card p-6">
+  <p class="font-semibold text-primary-text">{{ customer() ? 'Editando ' + customer()!.name : 'Novo cliente' }}</p>
+  <form [formGroup]="form" (ngSubmit)="save()" class="grid grid-cols-2 gap-3 text-sm">
+    <label>Nome do cliente <input formControlName="name" [class]="field" /></label>
+    <label>CNPJ <input formControlName="cnpj" [class]="field" /></label>
+    <label>Contato <input formControlName="contactName" [class]="field" /></label>
+    <label>Telefone <input formControlName="phone" [class]="field" /></label>
+    <label class="col-span-2">Email <input type="email" formControlName="email" [class]="field" /></label>
+    <label class="col-span-2">Observações <textarea formControlName="notes" rows="2" [class]="field"></textarea></label>
+    @if (!customer()) {
+      <div class="col-span-2">
+        <p class="mb-2 font-semibold">Primeira licença</p>
+        <app-license-form />
+      </div>
+    }
+    <div class="col-span-2 flex justify-end">
+      <button type="submit" [disabled]="busy()" class="rounded-(--radius-input) bg-primary px-5 py-2 text-text-inverse">{{ customer() ? 'Salvar dados' : 'Cadastrar cliente' }}</button>
+    </div>
+  </form>
+
+  @if (customer(); as c) {
+    <section class="space-y-3">
+      <h3 class="text-sm font-semibold">Licenças</h3>
+      @for (license of c.licenses; track license.id) {
+        <app-license-card [license]="license" [single]="c.licenses.length === 1" (changed)="reload()" />
+      }
+      @if (adding()) {
+        <app-license-form [usedSystems]="systemIds()" />
+        <div class="flex gap-4 text-sm">
+          <button type="button" class="font-medium text-primary" [disabled]="busy()" (click)="addLicense()">Adicionar</button>
+          <button type="button" (click)="adding.set(false)">Cancelar</button>
+        </div>
+      } @else {
+        <button type="button" class="text-sm font-medium text-primary" (click)="adding.set(true)">+ Adicionar licença</button>
+      }
+    </section>
+    @if (allInactive()) {
+      <button type="button" class="text-sm text-text-muted hover:text-danger" (click)="remove()">{{ confirming() ? 'Confirmar exclusão' : 'Excluir cliente' }}</button>
+    }
+  }
+</div>

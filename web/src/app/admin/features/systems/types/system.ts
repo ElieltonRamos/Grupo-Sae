@@ -11,18 +11,9 @@ export interface SystemModule {
   label: string;
 }
 
-export interface BusinessType {
-  id: number;
-  code: string;
-  name: string;
-  active: boolean;
-}
-
 export interface Plan {
   id: number;
   name: string;
-  businessTypeId: number | null;
-  businessType: string | null;
   price: number;
   modules: string[];
   active: boolean;

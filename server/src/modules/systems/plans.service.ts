@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/database/prisma.service.js';
 import { rethrow } from '../../common/utils/logging.js';
 import { CreatePlanDto, PlanResponseDto, UpdatePlanDto } from './dto/plan.dto.js';
@@ -6,9 +6,6 @@ import { CreatePlanDto, PlanResponseDto, UpdatePlanDto } from './dto/plan.dto.js
 const PLAN_NOT_FOUND = 'Plano não encontrado';
 const SYSTEM_NOT_FOUND = 'Sistema não encontrado';
 const NAME_ALREADY_EXISTS = 'Já existe um plano com este nome neste sistema';
-const INVALID_BUSINESS_TYPE = 'Tipo de empresa não encontrado ou inativo neste sistema';
-
-const include = { businessType: true } as const;
 
 @Injectable()
 export class PlansService {
@@ -21,7 +18,6 @@ export class PlansService {
     const rows = await this.prisma.client.systemPlan.findMany({
       where: { systemId },
       orderBy: { price: 'asc' },
-      include,
     });
     return rows.map((row) => new PlanResponseDto(row));
   }
@@ -30,17 +26,9 @@ export class PlansService {
     try {
       await this.assertSystemExists(systemId);
       await this.assertNameAvailable(systemId, dto.name, actor);
-      if (dto.businessTypeId) await this.assertBusinessType(systemId, dto.businessTypeId, actor);
 
       const plan = await this.prisma.client.systemPlan.create({
-        data: {
-          systemId,
-          name: dto.name,
-          businessTypeId: dto.businessTypeId,
-          price: dto.price,
-          modules: dto.modules,
-        },
-        include,
+        data: { systemId, name: dto.name, price: dto.price, modules: dto.modules },
       });
 
       this.logger.log(`Plano criado (actor=${actor}, id=${plan.id})`);
@@ -55,20 +43,10 @@ export class PlansService {
       const current = await this.findOrFail(systemId, id);
 
       if (dto.name && dto.name !== current.name) await this.assertNameAvailable(systemId, dto.name, actor, id);
-      if (dto.businessTypeId && dto.businessTypeId !== current.businessTypeId) {
-        await this.assertBusinessType(systemId, dto.businessTypeId, actor);
-      }
 
       const plan = await this.prisma.client.systemPlan.update({
         where: { id },
-        data: {
-          name: dto.name,
-          businessTypeId: dto.businessTypeId,
-          price: dto.price,
-          modules: dto.modules,
-          active: dto.active,
-        },
-        include,
+        data: { name: dto.name, price: dto.price, modules: dto.modules, active: dto.active },
       });
 
       const changed = Object.keys(dto).filter((key) => dto[key as keyof UpdatePlanDto] !== undefined);
@@ -113,20 +91,8 @@ export class PlansService {
     }
   }
 
-  private async assertBusinessType(systemId: number, id: number, actor: string): Promise<void> {
-    const type = await this.prisma.client.systemBusinessType.findFirst({
-      where: { id, systemId, active: true },
-      select: { id: true },
-    });
-
-    if (!type) {
-      this.logger.warn(`Tipo de empresa inválido (actor=${actor}, id=${id})`);
-      throw new BadRequestException(INVALID_BUSINESS_TYPE);
-    }
-  }
-
   private async findOrFail(systemId: number, id: number) {
-    const plan = await this.prisma.client.systemPlan.findFirst({ where: { id, systemId }, include });
+    const plan = await this.prisma.client.systemPlan.findFirst({ where: { id, systemId } });
     if (!plan) {
       this.logger.warn(`Plano não encontrado (id=${id})`);
       throw new NotFoundException(PLAN_NOT_FOUND);
